@@ -56,10 +56,10 @@
   <h3 class="card-title">Print quality</h3>
   <div class="two-fields">
     <label>Image treatment<select id="method"><option value="sharp" selected>Crisp text and diagrams</option><option value="dither">Dither for photographs</option></select></label>
-    <label>Print density<select id="density"><option value="2">2</option><option value="3">3</option><option value="4" selected>4 (working baseline)</option><option value="5">5</option><option value="6">6</option></select></label>
+    <label>Print density<select id="density"><option value="2">2</option><option value="3">3</option><option value="4" selected>4 (clearest in first test)</option><option value="5">5</option><option value="6">6</option></select></label>
   </div>
   <label class="slide-label">Contrast <input type="range" min="-70" max="70" value="0" id="contrast"><output id="contrast-value">0</output></label>
-  <p class="hint">Density above or below 4 needs printer testing. Print appearance varies with paper and battery charge.</p>
+  <p class="hint">In the first physical 2/4/6 comparison, 4 was clearest. Other settings may be useful but are uncalibrated. Print energy and battery charge both affect output.</p>
 </div>
 <div class="card actions">
   <button id="print-one" type="button" class="primary big" disabled>Print this page</button>
