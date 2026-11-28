@@ -65,3 +65,9 @@ The pinned legacy PDF renderer is invoked with `isEvalSupported: false` and `ena
 Printing uses the previously confirmed connection path and the M02 raster protocol: thermal density setup, `GS v 0` row images split into safe batches, and feed/finalization commands. BLE data is sent to the `FF02` characteristic in 20-byte writes with pacing.
 
 This project is not affiliated with Phomemo.
+
+## Physical calibration observations (November 27, 2026)
+
+The user printed the three-strip M02 energy comparison in the order **2 → 4 → 6** on the same paper roll. In the photograph, **4** is visibly darker and more legible than either 2 or 6. The default remains **4**. This is a single physical test, not proof that the energy response is nonmonotonic, because battery voltage, head temperature, and test order may matter.
+
+A revised comparison at `print.html` offers **6 → 4 → 2 → 4**, which tests the order effect and repeats the baseline level. Run it only when practical, preferably with a charged printer and the same roll of paper. Do not interpret the density number as a universally increasing darkness setting until verified.
