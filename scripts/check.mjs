@@ -92,9 +92,17 @@ check('Photo orientation controls and image dithering are available', () => {
 
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
   assert.ok(html.includes('value="4" selected'));
+  assert.ok(html.includes('4 (clearest in first test)'));
   assert.ok(html.includes('Open sample PDF'));
   assert.ok(html.includes('print-one'));
 });
 
+check('Comparison calibration keeps documented baseline and tests order', () => {
+  const calibration = file('print.html');
+  assert.ok(calibration.includes('printCalibration([2,4,6])'));
+  assert.ok(calibration.includes('printCalibration([6,4,2,4])'));
+  assert.ok(calibration.includes('0x1f,0x11,0x02,level'));
+  assert.ok(calibration.includes('id="cal-reverse"'));
+});
 if (process.exitCode) process.exit(process.exitCode);
 console.log('All PhomemoMuma static checks passed.');
