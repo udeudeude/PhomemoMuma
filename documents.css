@@ -13,3 +13,18 @@
 
 /* Explicitly honor hidden state even on flex layout controls. */
 [hidden]{display:none!important}
+
+.dither-panel{margin-top:16px;border:1px solid #dfe6f1;background:#fff;border-radius:15px;padding:14px}
+.dither-panel .section-head h3{font-size:1.07rem;margin:0}
+.dither-panel .hint{margin-top:7px}
+.compare-toggle{font-size:.79rem;min-height:36px;padding:7px 11px;white-space:nowrap}
+.compare-region{display:block;font-size:.82rem;font-weight:600;margin:14px 0}
+.compare-region select{margin-top:6px;max-width:210px}
+.comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.comparison-choice{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;border-radius:12px;background:#f7f9fc;border:2px solid #dfe5ee;padding:8px;min-width:0;color:#233348;gap:4px;overflow:hidden}
+.comparison-choice strong{font-size:.85rem}
+.comparison-choice span{font-size:.74rem;color:#667489;line-height:1.3}
+.comparison-choice canvas{display:block;width:100%;height:auto;aspect-ratio:384 / 240;object-fit:contain;background:white;image-rendering:pixelated;max-height:260px;margin-top:5px;border:1px solid #e8ecf3}
+.comparison-choice[aria-pressed="true"]{background:#e8f2ff;border-color:#1766c7;color:#124990;box-shadow:inset 0 0 0 1px #1766c7}
+.comparison-choice[aria-pressed="true"]::after{content:"Selected for printing";color:#14589f;font-size:.7rem;font-weight:700}
+@media(max-width:370px){.comparison-choice{padding:6px}.comparison-choice strong{font-size:.78rem}.comparison-choice span{font-size:.69rem}}
