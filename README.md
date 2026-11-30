@@ -43,11 +43,30 @@ For a webpage, first create a PDF using the iOS share/print/export facilities an
 
 See [Prior art and technical findings](docs/PRIOR_ART.md) for related projects, original-M02 caveats, and a prioritized plan to replace slow fixed-delay transmission with verified Bluetooth flow control without jeopardizing the existing working path.
 
+## Dithering comparison
+
+Open an image, then inspect **Compare print textures** directly below the actual-size preview. Four rendering methods appear in a two-column grid using the **same 384-dot-wide source detail**, at the same contrast setting:
+
+1. **Crisp black and white:** fixed threshold, particularly suitable for line drawings and text.
+2. **Floyd–Steinberg:** serpentine error diffusion for photographic gradients (default for photos).
+3. **Atkinson:** lighter, more open error diffusion often useful for small thermal photographs.
+4. **Ordered 4×4:** deterministic halftone texture using a Bayer matrix.
+
+Choose **Top**, **Middle**, or **Bottom** to inspect another region of a long page. Tap a method to apply it to the main preview and the exact pixels sent to Bluetooth. The on-screen preview is one-bit, but cannot predict physical print darkness, paper, or battery performance. PDF pages also support comparison, initially collapsed.
+
+No input document or image is uploaded. The comparison runs locally in JavaScript, and the new module has deterministic output checks in `scripts/check.mjs`.
+
+## Bluetooth printer feedback
+
+PhomemoMuma now **attempts a passive subscription** to the M02's `FF03` notification characteristic after connecting over `FF00`/`FF02`. It recognizes `01 01` as a candidate printer-ready credit and `1A 0F 0C` as a candidate print-complete signal, based on verified **M02 Pro** reverse engineering. The technical log and printer-feedback status report observed signals; the original M02's response to those frames remains unverified. If notification subscription is unavailable, printing still works through the existing write characteristic.
+
+**Printing speed is deliberately unchanged:** 20-byte packets and the previously successful 35-millisecond delay remain in place. The notification work establishes evidence needed before safely introducing credit-based pacing on the original M02. No experimental status-probe commands are sent.
+
 ## Technical status
 
 **Verified on physical hardware:** Bluefy can discover and connect to a user's M02 via Bluetooth service `FF00` and writable characteristic `FF02`. A short 384-dot raster print and a longer variable-height text print both succeeded.
 
-**Awaiting physical verification:** The new PDF/document workflow, high-length multi-page printing, and the density comparison. The built-in two-page PDF fixture has been structurally checked, but the browser rendering path has not yet been tested in Bluefy. Images and PDFs are processed within the browser without being uploaded to a service.
+**Awaiting physical verification:** the PDF/document printing workflow, high-length multipage jobs, four-method dithering output on paper, and FF03 notifications on the original M02. The built-in two-page PDF fixture has been structurally checked, but the browser rendering path has not yet been tested in Bluefy. Images and PDFs are processed within the browser without being uploaded to a service.
 
 The PDF renderer uses Mozilla PDF.js, currently referenced by its pinned version on a content-delivery network. A network connection may be necessary the first time the renderer is fetched; offline reuse is cached where the browser supports it. Do not assume offline PDF printing is guaranteed until it has been tested in Bluefy.
 
