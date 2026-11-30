@@ -5,10 +5,14 @@ const PRINT_WIDTH = 384;
 const MAX_PAGE_HEIGHT = 9000;
 const SERVICE = '0000ff00-0000-1000-8000-00805f9b34fb';
 const WRITE = '0000ff02-0000-1000-8000-00805f9b34fb';
+const NOTIFY = '0000ff03-0000-1000-8000-00805f9b34fb';
 const PDF_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const preview = $('preview');
 let source = null, device = null, writer = null, busy = false, abortRequested = false;
 let previewSequence = 0, lastPreview = null, lastPreviewPage = 0, lastPreviewSettings = '';
+let rawPreview = null, rawCache = null, compareExpanded = false;
+let notificationsActive = false, notificationStats = {credits:0,completed:0,other:0};
+let pendingCompletion = null;
 let photoRotate = 0;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function log(s) { $('log').textContent += '\n' + s; }
@@ -127,8 +131,16 @@ async function loadDocument(file) {
     if (sequence !== previewSequence) return;
     source = next;
     lastPreview = null;
-    // Photographs need tonal dithering; crisp text and line art use thresholding.
-    $('method').value = source.kind === 'image' ? 'dither' : 'sharp';
+    rawPreview = null; rawCache = null;
+    // Photographs use error diffusion; text and line art use crisp thresholding.
+    $('method').value = source.kind === 'image' ? 'floyd' : 'sharp';
+    compareExpanded = source.kind === 'image';
+    $('dither-panel').hidden = false;
+    $('comparison-grid').hidden = !compareExpanded;
+    $('compare-toggle').textContent = compareExpanded ? 'Hide comparison' : 'Compare four methods';
+    $('compare-toggle').setAttribute('aria-expanded', String(compareExpanded));
+    $('compare-region').value = 'middle';
+    updateComparisonSelection();
     // New photos preserve their existing upright orientation unless the user changes it.
     photoRotate = 0;
     refreshPhotoOrientation();
@@ -187,7 +199,7 @@ function sourceBoundingBox(canvas, crop) {
   right=Math.min(w,right+pad);bottom=Math.min(h,bottom+pad);
   return {x:left,y:top,w:Math.max(1,right-left),h:Math.max(1,bottom-top)};
 }
-function outputCanvasFromSource(raw,settings,crop) {
+function outputCanvasFromSource(raw,settings,crop,processed=true) {
   const box = sourceBoundingBox(raw,crop);
   const inner = PRINT_WIDTH - settings.margin*2;
   const scaledHeight = Math.max(1,Math.ceil(box.h * inner / box.w));
@@ -198,34 +210,57 @@ function outputCanvasFromSource(raw,settings,crop) {
   ctx.fillStyle='white';ctx.fillRect(0,0,PRINT_WIDTH,h);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(raw,box.x,box.y,box.w,box.h,settings.margin,settings.margin,inner,scaledHeight);
-  return monochrome(c,settings);
+  return processed?monochrome(c,settings):c;
 }
 function monochrome(canvas,settings) {
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  const {width:w,height:h} = canvas, image=ctx.getImageData(0,0,w,h);
-  const pixels=image.data, luma = new Float32Array(w*h), multiplier=1+settings.contrast/100;
-  for(let i=0;i<luma.length;i++){
-    const at=i*4;
-    const a=pixels[at+3]/255;
-    const white=(pixels[at]*.299+pixels[at+1]*.587+pixels[at+2]*.114)*a+255*(1-a);
-    luma[i]=Math.max(0,Math.min(255,(white-128)*multiplier+128));
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+  const raster=window.MumaDither.apply(pixels.data,canvas.width,canvas.height,settings.method,settings.contrast);
+  pixels.data.set(raster);
+  ctx.putImageData(pixels,0,0);
+  return canvas;
+}
+function bitmapFromRaw(raw,settings) {
+  // Never mutate the source: all four methods must compare identical original pixels.
+  const canvas=document.createElement('canvas');
+  canvas.width=raw.width;canvas.height=raw.height;
+  canvas.getContext('2d').drawImage(raw,0,0);
+  return monochrome(canvas,settings);
+}
+function rawKey(n,settings) {
+  return JSON.stringify([n,settings.layout,settings.rotate,settings.margin]);
+}
+async function getRawPage(n,settings) {
+  const key=rawKey(n,settings),nowSource=source;
+  if(rawCache && rawCache.source===nowSource && rawCache.key===key)return rawCache.canvas;
+  const raw=await makePage(n,settings,false);
+  if(source===nowSource)rawCache={source:nowSource,key,canvas:raw};
+  return raw;
+}
+function updateComparisonSelection() {
+  for(const button of document.querySelectorAll('[data-method]')) {
+    button.setAttribute('aria-pressed',String(button.dataset.method===$('method').value));
   }
-  const dither=settings.method==='dither';
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const i=y*w+x,previous=luma[i],v=previous<180?0:255;
-    if(dither){
-      const e=previous-v;
-      if(x+1<w)luma[i+1]+=e*7/16;
-      if(y+1<h){
-        if(x>0)luma[i+w-1]+=e*3/16;
-        luma[i+w]+=e*5/16;
-        if(x+1<w)luma[i+w+1]+=e/16;
-      }
-    }
-    pixels[i*4]=pixels[i*4+1]=pixels[i*4+2]=v;
-    pixels[i*4+3]=255;
+}
+function renderComparison(raw,settings) {
+  updateComparisonSelection();
+  if($('dither-panel').hidden || !compareExpanded || !raw)return;
+  const sample=document.createElement('canvas');
+  sample.width=PRINT_WIDTH;sample.height=240;
+  const sc=sample.getContext('2d',{willReadFrequently:true});
+  sc.fillStyle='white';sc.fillRect(0,0,sample.width,sample.height);
+  const region=$('compare-region').value;
+  const offset=region==='top'?0:region==='bottom'?Math.max(0,raw.height-240):Math.max(0,Math.floor((raw.height-240)/2));
+  const rows=Math.min(240,raw.height-offset);
+  sc.drawImage(raw,0,offset,PRINT_WIDTH,rows,0,0,PRINT_WIDTH,rows);
+  const original=sc.getImageData(0,0,PRINT_WIDTH,240);
+  for(const item of window.MumaDither.methods){
+    const canvas=$('compare-'+item.id);
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    const output=context.createImageData(PRINT_WIDTH,240);
+    output.data.set(window.MumaDither.apply(original.data,PRINT_WIDTH,240,item.id,settings.contrast));
+    context.putImageData(output,0,0);
   }
-  ctx.putImageData(image,0,0);return canvas;
 }
 function wrappedLines(ctx,text,width) {
   const lines=[];
@@ -245,7 +280,7 @@ function wrappedLines(ctx,text,width) {
   }
   return lines;
 }
-function textCanvas(text,settings) {
+function textCanvas(text,settings,processed=true) {
   const c=document.createElement('canvas');
   const fontSize=23,step=31,inner=PRINT_WIDTH-settings.margin*2;
   const tmp=document.createElement('canvas').getContext('2d');
@@ -258,7 +293,7 @@ function textCanvas(text,settings) {
   ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
   ctx.fillStyle='black';ctx.font=fontSize+'px Arial, sans-serif';ctx.textBaseline='top';
   lines.forEach((line,i)=>ctx.fillText(line,settings.margin,settings.margin+i*step));
-  return monochrome(c,settings);
+  return processed?monochrome(c,settings):c;
 }
 async function extractText(page) {
   const items=(await page.getTextContent()).items;
@@ -274,9 +309,9 @@ async function extractText(page) {
   }
   return s.trim();
 }
-async function makePage(n,settings) {
+async function makePage(n,settings,processed=true) {
   if(!source)throw new Error('Choose a document first.');
-  if(source.kind==='text')return textCanvas(source.text,settings);
+  if(source.kind==='text')return textCanvas(source.text,settings,processed);
   if(source.kind==='image'){
     const img=source.image,raw=document.createElement('canvas');
     let sw=img.naturalWidth,sh=img.naturalHeight;
@@ -288,12 +323,12 @@ async function makePage(n,settings) {
     x.fillStyle='white';x.fillRect(0,0,raw.width,raw.height);
     x.translate(raw.width/2,raw.height/2);x.rotate(settings.rotate*Math.PI/180);
     x.drawImage(img,-sw/2,-sh/2,sw,sh);
-    return outputCanvasFromSource(raw,settings,settings.layout==='crop');
+    return outputCanvasFromSource(raw,settings,settings.layout==='crop',processed);
   }
   const pdfPage=await source.pdf.getPage(n);
   if(settings.layout==='reflow'){
     const text=await extractText(pdfPage);
-    if(text.length>0)return textCanvas(text,settings);
+    if(text.length>0)return textCanvas(text,settings,processed);
     log('Page '+n+' has no selectable text; falling back to whole-page rendering.');
   }
   const rotation=(pdfPage.rotate+settings.rotate)%360;
@@ -305,9 +340,10 @@ async function makePage(n,settings) {
   const x=raw.getContext('2d',{alpha:false,willReadFrequently:true});
   x.fillStyle='white';x.fillRect(0,0,raw.width,raw.height);
   await pdfPage.render({canvasContext:x,viewport,background:'rgb(255,255,255)'}).promise;
-  return outputCanvasFromSource(raw,settings,settings.layout==='crop');
+  return outputCanvasFromSource(raw,settings,settings.layout==='crop',processed);
 }
-function showPreview(result,pageNum,settingsString){
+function showPreview(result,pageNum,settingsString,raw){
+  rawPreview=raw;
   preview.width=result.width;preview.height=result.height;
   preview.getContext('2d').drawImage(result,0,0);
   lastPreview=result;lastPreviewPage=pageNum;lastPreviewSettings=settingsString;
@@ -319,9 +355,12 @@ async function updatePreview() {
   const run=++previewSequence,n=pageNumber(),settings=options(),settingKey=JSON.stringify(settings);
   status('Rendering page '+n+'…');
   try {
-    const result=await makePage(n,settings);
+    const raw=await getRawPage(n,settings);
     if(run!==previewSequence)return;
-    showPreview(result,n,settingKey);
+    const result=bitmapFromRaw(raw,settings);
+    if(run!==previewSequence)return;
+    showPreview(result,n,settingKey,raw);
+    renderComparison(raw,settings);
     status('Ready: page '+n+' of '+source.pages+'.');
   }catch(e){if(run===previewSequence){status('Preview error: '+errorText(e));log('Preview error: '+errorText(e));}}
 }
@@ -368,7 +407,7 @@ async function printPages(first,last){
     for(let n=first;n<=last;n++){
       if(abortRequested)break;
       status('Preparing page '+n+' of '+last+'…');
-      const c=await makePage(n,settings),raster=oneBitRaster(c);
+      const raw=await getRawPage(n,settings),c=bitmapFromRaw(raw,settings),raster=oneBitRaster(c);
       log('Page '+n+': '+PRINT_WIDTH+' × '+c.height+' at density '+settings.density);
       status('Sending page '+n+' of '+last+'…');
       await send(new Uint8Array([0x1b,0x40,0x1b,0x61,0x00,0x1f,0x11,0x02,settings.density]));
@@ -424,6 +463,21 @@ $('document-file').addEventListener('change',async event=>{
 });
 $('preview-page').addEventListener('change',()=>{if(source){$('preview-page').value=pageNumber();updatePreview();}});
 for(const id of ['rotation','margin','method','density'])$(id).addEventListener('change',updatePreview);
+$('compare-toggle').addEventListener('click',()=>{
+  compareExpanded=!compareExpanded;
+  $('comparison-grid').hidden=!compareExpanded;
+  $('compare-toggle').textContent=compareExpanded?'Hide comparison':'Compare four methods';
+  $('compare-toggle').setAttribute('aria-expanded',String(compareExpanded));
+  if(compareExpanded)renderComparison(rawPreview,options());
+});
+$('compare-region').addEventListener('change',()=>renderComparison(rawPreview,options()));
+for(const button of document.querySelectorAll('[data-method]')){
+  button.addEventListener('click',()=>{
+    $('method').value=button.dataset.method;
+    updateComparisonSelection();
+    updatePreview();
+  });
+}
 for(const input of document.querySelectorAll('input[name="layout"]'))input.addEventListener('change',updatePreview);
 $('contrast').addEventListener('input',()=>{$('contrast-value').textContent=$('contrast').value;updatePreview();});
 $('connect').addEventListener('click',connectPrinter);
