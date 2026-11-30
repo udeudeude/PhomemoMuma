@@ -2,6 +2,9 @@
 // Run with: node scripts/check.mjs
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const dither=require('../dither.js');
 
 const file = (path) => fs.readFileSync(path, 'utf8');
 const html = file('index.html');
@@ -18,6 +21,7 @@ check('JavaScript parses', () => {
   new Function(js);
   new Function(sw);
   new Function(file('muma.js'));
+  new Function(file('dither.js'));
 });
 
 check('All DOM identifiers referenced by the document printer exist', () => {
@@ -71,12 +75,12 @@ check('In-browser PDF fixture is structurally valid', () => {
 });
 
 check('Entry point and offline asset links are internally consistent', () => {
-  for (const asset of ['documents.js','documents.css','muma.css','manifest.webmanifest']) {
+  for (const asset of ['documents.js','dither.js','documents.css','muma.css','manifest.webmanifest']) {
     assert.ok(html.includes('./' + asset));
     assert.ok(fs.existsSync(asset));
   }
   assert.equal(manifest.start_url, './');
-  for (const asset of ['documents.js', 'documents.css', 'muma.css', 'diagnostic.html', 'print.html']) {
+  for (const asset of ['documents.js', 'dither.js', 'documents.css', 'muma.css', 'diagnostic.html', 'print.html']) {
     assert.ok(sw.includes('./' + asset));
   }
 });
@@ -85,9 +89,66 @@ check('Photo orientation controls and image dithering are available', () => {
   for (const angle of [0,90,180,270]) assert.ok(html.includes('data-photo-rotate="'+angle+'"'));
   assert.ok(html.includes('id="photo-best"'));
   assert.ok(html.includes('id="photo-file"'));
-  assert.match(js, /source\.kind === 'image' \? 'dither' : 'sharp'/);
+  assert.match(js, /source\.kind === 'image' \? 'floyd' : 'sharp'/);
   assert.match(js, /source\.image\.naturalWidth>source\.image\.naturalHeight \? 90 : 0/);
   assert.match(js, /x\.rotate\(settings\.rotate\*Math\.PI\/180\)/);
+});
+
+
+check('Dithering methods produce separate one-bit output from the same source', () => {
+  const w=32,h=32,pixels=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4,grey=Math.round(255*x/(w-1));
+    pixels[i]=pixels[i+1]=pixels[i+2]=grey;
+    pixels[i+3]=255;
+  }
+  const expected=['sharp','floyd','atkinson','bayer'];
+  assert.deepEqual(dither.methods.map(x=>x.id), expected);
+  const results = expected.map(method => dither.apply(pixels,w,h,method));
+  const patterns=results.map(out=>{
+    for(let i=0;i<out.length;i+=4){
+      assert.ok(out[i]===0||out[i]===255, 'binary gray');
+      assert.equal(out[i],out[i+1]); assert.equal(out[i],out[i+2]);
+      assert.equal(out[i+3],255);
+    }
+    return Array.from(out).filter((_,i)=>i%4===0).join(',');
+  });
+  assert.equal(new Set(patterns).size,expected.length);
+  assert.deepEqual(dither.apply(pixels,w,h,'floyd'),dither.apply(pixels,w,h,'floyd'),'deterministic');
+  assert.throws(()=>dither.apply(pixels,w,h,'unknown'),/Unknown dithering/);
+});
+
+check('All-black and all-white input stay pure black and white', () => {
+  for(const tone of [0,255]) {
+    const px=Uint8ClampedArray.from([tone,tone,tone,255,tone,tone,tone,255,tone,tone,tone,255,tone,tone,tone,255]);
+    for(const method of dither.methods){
+      const out=dither.apply(px,2,2,method.id);
+      for(let i=0;i<out.length;i+=4)assert.equal(out[i],tone,method.id);
+    }
+  }
+});
+
+check('Dither comparison is selectable and print uses selected raster', () => {
+  for(const method of dither.methods){
+    assert.ok(html.includes('id="compare-'+method.id+'"'),method.id+' canvas');
+    assert.ok(html.includes('data-method="'+method.id+'"'),method.id+' control');
+    assert.ok(html.includes('<option value="'+method.id+'"'),method.id+' select');
+  }
+  assert.match(js,/bitmapFromRaw\(raw,settings\)/);
+  assert.match(js,/oneBitRaster\(c\)/);
+  assert.match(js,/\$\('method'\)\.value=button\.dataset\.method/);
+  assert.match(js,/rawPreview=raw/);
+  assert.ok(html.indexOf('./dither.js') < html.indexOf('./documents.js'));
+});
+
+check('FF03 monitoring remains read-only with proven steady printing', () => {
+  assert.ok(js.includes("const NOTIFY = '0000ff03-0000-1000-8000-00805f9b34fb'"));
+  assert.match(js,/notify\.startNotifications\(\)/);
+  assert.match(js,/onPrinterNotification/);
+  assert.match(js,/notificationStats\.credits\+\+/);
+  assert.match(js,/notificationStats\.completed\+\+/);
+  assert.match(js,/await sleep\(35\)/);
+  assert.ok(!js.includes('writeValue(new Uint8Array([0x1f,0x11,'),'no unknown status query');
 });
 
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
