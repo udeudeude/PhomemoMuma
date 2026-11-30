@@ -18,6 +18,46 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function log(s) { $('log').textContent += '\n' + s; }
 function status(s) { $('message').textContent = s; }
 function connected() { return !!(device && device.gatt && device.gatt.connected && writer); }
+function feedback() {
+  if(!connected()){ $('printer-feedback').textContent='Printer feedback: disconnected. Proven steady sending mode is retained.';return; }
+  if(!notificationsActive){$('printer-feedback').textContent='Printer feedback unavailable in this browser. Printing still uses the proven steady mode.';return;}
+  $('printer-feedback').textContent='Printer feedback: listening on FF03 · '+notificationStats.credits+' ready signals · '+notificationStats.completed+' completion signals. Printing speed is unchanged until verified on this M02.';
+}
+function onPrinterNotification(event) {
+  const view=event.target.value;
+  if(!view)return;
+  const bytes=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
+  if(bytes.length===2 && bytes[0]===1 && bytes[1]===1){
+    notificationStats.credits++;
+    if(notificationStats.credits===1)log('FF03 buffer-ready signal observed (01 01). Credits are monitored, not used to change speed.');
+  }else if(bytes.length===3 && bytes[0]===0x1a && bytes[1]===0x0f && bytes[2]===0x0c){
+    notificationStats.completed++;
+    log('FF03 print-complete signal (1A 0F 0C), count '+notificationStats.completed);
+    if(pendingCompletion && notificationStats.completed>=pendingCompletion.target) {
+      status('Printer reported completion. Confirm appearance of the paper output.');
+      pendingCompletion=null;
+    }
+  }else{
+    notificationStats.other++;
+    if(notificationStats.other<=6)log('FF03 other: '+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(' '));
+  }
+  feedback();
+}
+async function subscribePrinterStatus(service) {
+  notificationsActive=false;
+  notificationStats={credits:0,completed:0,other:0};
+  try{
+    const notify=await service.getCharacteristic(NOTIFY);
+    if(!notify.properties.notify)throw Error('FF03 does not offer notifications');
+    await notify.startNotifications();
+    notify.addEventListener('characteristicvaluechanged',onPrinterNotification);
+    notificationsActive=true;
+    log('Subscribed to FF03 notifications (read-only observation).');
+  }catch(e){
+    log('FF03 notifications unavailable: '+errorText(e)+'. Printing remains available.');
+  }
+  feedback();
+}
 function options() {
   return {
     layout: document.querySelector('input[name="layout"]:checked').value,
@@ -371,10 +411,16 @@ async function connectPrinter(){
     const server=await device.gatt.connect();
     const service=await server.getPrimaryService(SERVICE);
     writer=await service.getCharacteristic(WRITE);
-    device.addEventListener('gattserverdisconnected',()=>{writer=null;log('Printer disconnected');updateControls();});
-    log('Connected to '+device.name+' via FF00/FF02');status('Printer connected. Ready to print.');
+    device.addEventListener('gattserverdisconnected',()=>{
+      writer=null;notificationsActive=false;
+      if(pendingCompletion){log('Disconnected before print-complete signal. Last page unconfirmed.');pendingCompletion=null;}
+      log('Printer disconnected');updateControls();feedback();
+    });
+    log('Connected to '+device.name+' via FF00/FF02');
+    await subscribePrinterStatus(service);
+    status('Printer connected. Ready to print.');
   }catch(e){writer=null;status('Connection failed: '+errorText(e));log('Bluetooth error: '+errorText(e));}
-  updateControls();
+  updateControls();feedback();
 }
 function oneBitRaster(c){
   const {width,height}=c;
@@ -388,7 +434,8 @@ async function printPages(first,last){
   if(!source||!connected()||busy)return;
   if(last<first){status('Last page must be after or equal to the first page.');return;}
   if(last-first+1>10&&!confirm('Print '+(last-first+1)+' pages? At this width that can use a lot of paper.'))return;
-  busy=true;abortRequested=false;updateControls();
+  busy=true;abortRequested=false;pendingCompletion=notificationsActive?{target:notificationStats.completed+(last-first+1)}:null;
+  updateControls();
   const progress=$('progress');progress.hidden=false;progress.value=0;
   const settings=options(),count=last-first+1;
   let sent=0;
@@ -422,9 +469,17 @@ async function printPages(first,last){
       log('Sent page '+n+' ('+raster.length+' bitmap bytes)');
       if(n<last)await sleep(500);
     }
-    if(!abortRequested){progress.value=100;status('Data sent. Confirm the result on the physical paper.');}
-    else status('Print sequence stopped.');
-  }catch(e){status('Printing stopped: '+errorText(e));log('Print error: '+errorText(e));}
+    if(!abortRequested){
+      progress.value=100;
+      if(pendingCompletion){
+        if(notificationStats.completed>=pendingCompletion.target){
+          status('Printer reported completion. Confirm appearance of the paper output.');
+          pendingCompletion=null;
+        }else status('Data sent. Waiting for M02 completion feedback; physical output not yet confirmed.');
+      } else status('Data sent; no completion signal available. Check the physical print.');
+      log('FF03 signals seen during job: '+notificationStats.credits+' ready, '+notificationStats.completed+' completed.');
+    }else{pendingCompletion=null;status('Print sequence stopped.');}
+  }catch(e){pendingCompletion=null;status('Printing stopped: '+errorText(e));log('Print error: '+errorText(e));}
   finally{
     busy=false;updateControls();
     setTimeout(()=>{progress.hidden=true;},2000);
