@@ -22,11 +22,11 @@ Research review: 2026-11-29. These are independently maintained projects, not de
 
 ## Recommended engineering sequence
 
-1. **Non-destructive notification probe.** Subscribe to existing FF03 notifications after connection, log known frame types and incoming sizes. Do not transmit unknown commands. This lets us determine whether the original M02 exposes print-completion and buffer-ready credits.
+1. **Non-destructive notification probe (implemented; original M02 hardware verification pending).** `documents.js` subscribes to FF03 when available, logs `01 01` credits and `1A 0F 0C` completion indications, and preserves the working fixed-delay sender. No unknown commands are emitted.
 2. **Credit-paced transport behind a toggle.** If FF03 sends usable `01 01` credits, measure the safe chunk size and try credit-based pacing. Keep the existing known-good 20-byte/35ms mode as automatic fallback. Avoid assuming the M02 Pro's negotiated 182-byte payload also applies to Bluefy and this original M02.
 3. **Positive print completion.** Distinguish 'all bytes sent' from 'printer confirmed complete', with timeout and 'unconfirmed' state where the frame is not supported.
 4. **Controlled print-quality fixtures.** Generate equal-pattern strips, compare energy settings and print order, and test a dense diagonal line across a full-length page to expose dropped bands. Avoid speculative thermal-energy opcode ranges.
-5. **PDF and image quality.** Borrow the strongest ideas from Phomymo, photoboot, and modern raster processing: document-aware resize, adjustable page orientation, dithering modes and crop controls.
+5. **PDF and image quality (partly implemented).** Four distinct, testable, locally executed one-bit methods now share a 384-dot sample region for simultaneous side-by-side previews (threshold, Floyd–Steinberg, Atkinson, ordered Bayer 4×4). Tapping a comparison tile sets the raster method for printing. Additional work: zoomable image crop, document-aware resizing, and physical quality calibration.
 6. **Share integration.** The existing Bluefy website cannot directly appear in Apple's normal AirPrint printer picker. Research a Shortcuts-based handoff, then a native Share extension that transfers imported documents to a dedicated printing app if needed. Paperpaw is a useful benchmark, but not an AirPrint implementation.
 
 ## Cautions
