@@ -55,7 +55,7 @@
 <div class="card">
   <h3 class="card-title">Print quality</h3>
   <div class="two-fields">
-    <label>Image treatment<select id="method"><option value="sharp" selected>Crisp text and diagrams</option><option value="dither">Dither for photographs</option></select></label>
+    <label>Image treatment<select id="method"><option value="sharp" selected>Crisp black and white</option><option value="floyd">Floyd–Steinberg</option><option value="atkinson">Atkinson</option><option value="bayer">Ordered 4 × 4</option></select></label>
     <label>Print density<select id="density"><option value="2">2</option><option value="3">3</option><option value="4" selected>4 (clearest in first test)</option><option value="5">5</option><option value="6">6</option></select></label>
   </div>
   <label class="slide-label">Contrast <input type="range" min="-70" max="70" value="0" id="contrast"><output id="contrast-value">0</output></label>
@@ -73,11 +73,24 @@
 <section class="proof">
 <div class="section-head"><h2>Print preview</h2><span id="dimensions" class="subtle">384 printable dots</span></div>
 <div class="paper-frame"><canvas id="preview" width="384" height="140" aria-label="Actual monochrome print preview"></canvas></div>
+<div id="dither-panel" class="dither-panel" hidden>
+  <div class="section-head small"><h3>Compare print textures</h3><button id="compare-toggle" type="button" class="quiet compare-toggle" aria-expanded="true">Hide comparison</button></div>
+  <p class="hint">Four treatments of the <strong>same pixels</strong> at the M02’s actual resolution. Tap your favorite to use it for printing.</p>
+  <label class="compare-region">Detail to compare <select id="compare-region"><option value="top">Top</option><option value="middle" selected>Middle</option><option value="bottom">Bottom</option></select></label>
+  <div class="comparison-grid" id="comparison-grid" role="group" aria-label="Choose a print rendering method">
+    <button type="button" class="comparison-choice" data-method="sharp" aria-pressed="false"><strong>Crisp black &amp; white</strong><span>Text, diagrams</span><canvas id="compare-sharp" width="384" height="240"></canvas></button>
+    <button type="button" class="comparison-choice" data-method="floyd" aria-pressed="false"><strong>Floyd–Steinberg</strong><span>Smooth photographs</span><canvas id="compare-floyd" width="384" height="240"></canvas></button>
+    <button type="button" class="comparison-choice" data-method="atkinson" aria-pressed="false"><strong>Atkinson</strong><span>Open, bright midtones</span><canvas id="compare-atkinson" width="384" height="240"></canvas></button>
+    <button type="button" class="comparison-choice" data-method="bayer" aria-pressed="false"><strong>Ordered 4 × 4</strong><span>Regular dot pattern</span><canvas id="compare-bayer" width="384" height="240"></canvas></button>
+  </div>
+  <p class="hint">These are digital one-bit previews, not photographs of thermal output. Ink darkness can still vary with the printer.</p>
+</div>
 <p class="hint">Preview shows the exact black-and-white pixels queued for the printer. The M02 cannot reproduce color or the fine print of a full-size page.</p>
 <details class="log-panel"><summary>Technical log</summary><pre id="log">Ready.</pre><button id="copy-log" type="button" class="quiet">Copy report</button></details>
 <nav class="links"><a href="./app.html">Write text or add a photo</a><a href="./print.html">Print-density calibration</a><a href="./diagnostic.html">Bluetooth diagnostic</a><a href="https://github.com/udeudeude/PhomemoMuma">Source code</a></nav>
 </section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+<script src="./dither.js" defer></script>
 <script src="./documents.js" defer></script>
 </body></html>
