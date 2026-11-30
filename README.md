@@ -39,6 +39,10 @@ For a webpage, first create a PDF using the iOS share/print/export facilities an
 
 **To verify PDF rendering without a printer:** open the homepage in Bluefy and tap **Open sample PDF (2 pages)**. Compare the whole-page, margin-trimmed, and readable-text modes; switch to page 2. No paper or Bluetooth connection is needed for this check.
 
+## Existing research
+
+See [Prior art and technical findings](docs/PRIOR_ART.md) for related projects, original-M02 caveats, and a prioritized plan to replace slow fixed-delay transmission with verified Bluetooth flow control without jeopardizing the existing working path.
+
 ## Technical status
 
 **Verified on physical hardware:** Bluefy can discover and connect to a user's M02 via Bluetooth service `FF00` and writable characteristic `FF02`. A short 384-dot raster print and a longer variable-height text print both succeeded.
