@@ -38,3 +38,9 @@
 #editable-text{margin-top:9px;min-height:115px}
 #text-leading{width:55%}
 #type-lab .button-row{margin-top:14px}
+
+/* Printer preview is exactly one-bit at source; enlargement uses nearest-neighbor pixels. */
+#preview{image-rendering:pixelated}
+#preview-zoom{min-height:34px;padding:6px 10px;font-size:.79rem;white-space:nowrap}
+.paper-frame.zoomed{justify-content:flex-start;overflow:auto}
+.paper-frame.zoomed #preview{width:768px!important;max-width:none!important;flex:0 0 768px}
