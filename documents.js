@@ -14,6 +14,7 @@ let rawPreview = null, rawCache = null, compareExpanded = false;
 let notificationsActive = false, notificationStats = {credits:0,completed:0,other:0};
 let pendingCompletion = null;
 let photoRotate = 0;
+let priorSource = null;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function log(s) { $('log').textContent += '\n' + s; }
 function status(s) { $('message').textContent = s; }
@@ -65,7 +66,11 @@ function options() {
     margin: Number($('margin').value),
     method: $('method').value,
     contrast: Number($('contrast').value),
-    density: Number($('density').value)
+    density: Number($('density').value),
+    font: $('text-font').value,
+    fontPx: Number($('text-size').value),
+    weight: $('text-weight').value,
+    leading: Number($('text-leading').value)
   };
 }
 function updateControls() {
@@ -77,6 +82,9 @@ function updateControls() {
   $('document-file').disabled = busy;
   $('photo-file').disabled = busy;
   $('photo-choose').disabled = busy;
+  $('paste-content').disabled = busy;
+  $('write-content').disabled = busy;
+  $('font-chart').disabled = busy;
   $('cancel').hidden = !busy;
   $('connection-status').textContent = connected() ? 'Connected: ' + device.name : 'Not connected';
   $('print-one').textContent = busy ? 'Sending print data…' : (source && source.kind==='image' ? 'Print image' : 'Print this page');
@@ -169,6 +177,13 @@ async function loadDocument(file) {
       next = { kind:'text', text:await file.text(), pages:1, name:file.name };
     } else { throw new Error('Please choose a PDF, photograph, or plain text file.'); }
     if (sequence !== previewSequence) return;
+    await activateSource(next);
+  } catch(e) { log('Open error: ' + errorText(e)); status('Could not open file: ' + errorText(e)); }
+  updateControls();
+}
+
+
+async function activateSource(next) {
     source = next;
     lastPreview = null;
     rawPreview = null; rawCache = null;
@@ -192,14 +207,17 @@ async function loadDocument(file) {
     if (source.kind !== 'pdf' && document.querySelector('input[name="layout"]:checked').value === 'reflow') {
       document.querySelector('input[name="layout"][value="fit"]').checked = true;
     }
-    $('photo-choose').textContent = 'Choose another photo';
+    $('photo-choose').textContent = 'Choose photo';
+    $('type-tools').hidden = !(source.kind === 'text' || (source.kind === 'pdf' && document.querySelector('input[name="layout"]:checked').value === 'reflow'));
+    $('editable-text').hidden = source.kind !== 'text';
+    $('edit-text-label').hidden = source.kind !== 'text';
+    if (source.kind === 'text') $('editable-text').value = source.text;
+    $('font-back').hidden = !priorSource;
     $('filename').textContent = file.name;
     setPages(source.pages);
     log('Loaded ' + file.name + ' (' + source.pages + ' pages)');
     status('File opened. Preparing monochrome print preview…');
     await updatePreview();
-  } catch(e) { log('Open error: ' + errorText(e)); status('Could not open file: ' + errorText(e)); }
-  updateControls();
 }
 
 function refreshPhotoOrientation(){
@@ -268,11 +286,12 @@ function bitmapFromRaw(raw,settings) {
   return monochrome(canvas,settings);
 }
 function rawKey(n,settings) {
-  return JSON.stringify([n,settings.layout,settings.rotate,settings.margin]);
+  return JSON.stringify([n,settings.layout,settings.rotate,settings.margin,settings.font,settings.fontPx,settings.weight,settings.leading,source&&source.kind==='text'?source.text.length:0]);
 }
 async function getRawPage(n,settings) {
   const key=rawKey(n,settings),nowSource=source;
   if(rawCache && rawCache.source===nowSource && rawCache.key===key)return rawCache.canvas;
+  if(source && (source.kind==='text' || source.kind==='font-test' || (source.kind==='pdf' && settings.layout==='reflow'))) await window.MumaType.ready();
   const raw=await makePage(n,settings,false);
   if(source===nowSource)rawCache={source:nowSource,key,canvas:raw};
   return raw;
@@ -321,19 +340,8 @@ function wrappedLines(ctx,text,width) {
   return lines;
 }
 function textCanvas(text,settings,processed=true) {
-  const c=document.createElement('canvas');
-  const fontSize=23,step=31,inner=PRINT_WIDTH-settings.margin*2;
-  const tmp=document.createElement('canvas').getContext('2d');
-  tmp.font=fontSize+'px Arial, sans-serif';
-  const lines=wrappedLines(tmp,text,inner);
-  const h=Math.max(60,settings.margin*2+lines.length*step+18);
-  if(h>MAX_PAGE_HEIGHT)throw new Error('Too much text to print on a single page; shorten the source.');
-  c.width=PRINT_WIDTH;c.height=h;
-  const ctx=c.getContext('2d',{willReadFrequently:true});
-  ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
-  ctx.fillStyle='black';ctx.font=fontSize+'px Arial, sans-serif';ctx.textBaseline='top';
-  lines.forEach((line,i)=>ctx.fillText(line,settings.margin,settings.margin+i*step));
-  return processed?monochrome(c,settings):c;
+  const raw=window.MumaType.textCanvas(text,settings);
+  return processed?monochrome(raw,settings):raw;
 }
 async function extractText(page) {
   const items=(await page.getTextContent()).items;
@@ -351,6 +359,7 @@ async function extractText(page) {
 }
 async function makePage(n,settings,processed=true) {
   if(!source)throw new Error('Choose a document first.');
+  if(source.kind==='font-test') {const sheet=window.MumaType.calibrationSheet(settings);return processed?monochrome(sheet,settings):sheet;}
   if(source.kind==='text')return textCanvas(source.text,settings,processed);
   if(source.kind==='image'){
     const img=source.image,raw=document.createElement('canvas');
@@ -392,6 +401,7 @@ function showPreview(result,pageNum,settingsString,raw){
 }
 async function updatePreview() {
   if(!source || busy)return;
+  $('type-tools').hidden = !(source.kind === 'text' || (source.kind === 'pdf' && options().layout==='reflow'));
   const run=++previewSequence,n=pageNumber(),settings=options(),settingKey=JSON.stringify(settings);
   status('Rendering page '+n+'…');
   try {
@@ -496,6 +506,93 @@ function savePreview(){
   }catch(e){status('Image export failed: '+errorText(e));}
 }
 blankPreview();
+
+async function showTypeLab(open=true) {
+  $('type-lab').hidden=!open;
+  if(!open)return;
+  try {
+    await window.MumaType.ready();
+    for(const type of window.MumaType.families) {
+      const c=$('type-'+type.id),context=c.getContext('2d',{willReadFrequently:true});
+      const specimen=window.MumaType.specimen(type.id);
+      const data=specimen.getContext('2d').getImageData(0,0,specimen.width,specimen.height);
+      const mono=window.MumaDither.apply(data.data,specimen.width,specimen.height,'sharp',0);
+      data.data.set(mono);
+      context.putImageData(data,0,0);
+    }
+    updateTypefaceSelection();
+  } catch(e){log('Font preview error: '+errorText(e));status('Font comparison failed: '+errorText(e))}
+}
+function updateTypefaceSelection(){
+  for(const button of document.querySelectorAll('[data-typeface]'))
+    button.setAttribute('aria-pressed',String(button.dataset.typeface===$('text-font').value));
+  const px=Number($('text-size').value);
+  $('type-note').textContent=px+' nominal printer dots ('+window.MumaType.physicalMm(px).toFixed(2)+' mm). Actual letter height is smaller. Sizes 12–16 need confirmation on paper.';
+  $('leading-value').textContent=Number($('text-leading').value).toFixed(2);
+}
+$('show-type-lab').addEventListener('click',()=>showTypeLab(true));
+$('open-type-lab').addEventListener('click',()=>showTypeLab(true));
+$('close-type-lab').addEventListener('click',()=>showTypeLab(false));
+for(const button of document.querySelectorAll('[data-typeface]')){
+  button.addEventListener('click',()=>{
+    $('text-font').value=button.dataset.typeface;
+    updateTypefaceSelection();
+    updatePreview();
+  });
+}
+$('font-chart').addEventListener('click',async()=>{
+  if(!source || source.kind!=='font-test')priorSource=source;
+  await activateSource({kind:'font-test',pages:1,name:'Small-font physical calibration (5 fonts × 5 sizes)'});
+  $('font-back').hidden=!priorSource;
+  status('Calibration chart ready. Connect the printer and print this one page to judge the smallest legible sizes.');
+});
+$('font-back').addEventListener('click',async()=>{
+  if(!priorSource)return;
+  const restore=priorSource;priorSource=null;
+  await activateSource(restore);
+});
+$('write-content').addEventListener('click',async()=>{
+  priorSource=null;
+  await activateSource({kind:'text',pages:1,text:'',name:'Untitled text'});
+  $('editable-text').focus();
+  status('Type or paste text below; it will be rendered at the selected size in printer dots.');
+});
+$('editable-text').addEventListener('input',()=>{
+  if(!source || source.kind!=='text')return;
+  source.text=$('editable-text').value;
+  rawCache=null;
+  updatePreview();
+});
+$('paste-content').addEventListener('click',async()=>{
+  if(!navigator.clipboard){status('Clipboard access is unavailable. Tap Write text and paste into its editor.');return;}
+  try{
+    if(typeof navigator.clipboard.read==='function'){
+      const entries=await navigator.clipboard.read();
+      for(const item of entries){
+        const type=item.types.find(t=>t.startsWith('image/'));
+        if(type){
+          const blob=await item.getType(type);
+          await loadDocument(new File([blob],'Pasted image.'+type.split('/')[1],{type}));
+          return;
+        }
+      }
+    }
+    if(typeof navigator.clipboard.readText!=='function')throw Error('Clipboard text access is unavailable');
+    const pasted=await navigator.clipboard.readText();
+    if(!pasted){status('Clipboard contains no text.');return;}
+    priorSource=null;
+    await activateSource({kind:'text',pages:1,text:pasted,name:'Pasted text'});
+  }catch(e){
+    status('Clipboard access blocked in this browser. Choose Write text, then long-press in the editor and Paste.');
+    log('Clipboard: '+errorText(e));
+  }
+});
+for(const id of ['text-font','text-size','text-weight']){
+  $(id).addEventListener('change',()=>{updateTypefaceSelection();updatePreview();});
+}
+$('text-leading').addEventListener('input',()=>{updateTypefaceSelection();updatePreview();});
+updateTypefaceSelection();
+
 $('sample-pdf').addEventListener('click',()=>loadDocument(makeSamplePDF()));
 $('photo-choose').addEventListener('click',()=>{$('photo-file').click();});
 $('photo-file').addEventListener('change',async event=>{
