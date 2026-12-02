@@ -168,7 +168,7 @@ check('Font lab is connected to print source, specimen and editable text control
   assert.match(js,/MumaType\.textCanvas\(text,settings\)/);
   assert.match(js,/MumaType\.calibrationSheet\(settings\)/);
   assert.match(js,/if\(source\.kind==='font-test'\)/);
-  assert.match(js,/kind:'text',pages:1,text:pasted/);
+  assert.match(js,/kind:'text',pages:1,text,name:'Pasted text'/);
   assert.match(js,/kind:'text',pages:1,text:''/);
   assert.ok(file('documents.css').includes('./fonts/AtkinsonHyperlegibleNext.ttf'));
   assert.ok(fs.existsSync('fonts/AtkinsonHyperlegibleNext.ttf'));
