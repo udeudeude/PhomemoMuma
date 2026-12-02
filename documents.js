@@ -25,14 +25,13 @@ async function ensurePDFRenderer(){
 }
 const preview = $('preview');
 let source = null, device = null, writer = null, busy = false, abortRequested = false;
-let previewSequence = 0, lastPreview = null, lastPreviewPage = 0, lastPreviewSettings = '';
+let previewSequence = 0, lastPreview = null, lastPreviewPage = 0;
 let rawPreview = null, rawCache = null, compareExpanded = false;
 let notificationsActive = false, notificationStats = {credits:0,completed:0,other:0};
 let pendingCompletion = null;
 let photoRotate = 0;
 let priorSource = null;
 let lastOutlineSize='18',lastOutlineWeight='700';
-let displayedPDFLayout=null;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function log(s) { $('log').textContent += '\n' + s; }
 function status(s) { $('message').textContent = s; }
@@ -224,7 +223,6 @@ async function activateSource(next) {
     $('auto-choice').hidden = source.kind !== 'pdf';
     $('reflow-choice').hidden = source.kind !== 'pdf';
     $('layout-advice').hidden = source.kind !== 'pdf';
-    displayedPDFLayout=null;
     // A PDF begins in conservative automatic mode. Images/text retain original page fit.
     document.querySelector('input[name="layout"][value="'+(source.kind==='pdf'?'auto':'fit')+'"]').checked = true;
     $('photo-choose').textContent = 'Choose photo';
@@ -341,24 +339,6 @@ function renderComparison(raw,settings) {
     context.putImageData(output,0,0);
   }
 }
-function wrappedLines(ctx,text,width) {
-  const lines=[];
-  for(const paragraph of text.replace(/\r/g,'').split('\n')){
-    if(!paragraph.trim()){lines.push('');continue;}
-    let line='';
-    for(const word of paragraph.trim().split(/\s+/)){
-      const next=line ? line+' '+word : word;
-      if(ctx.measureText(next).width<=width){line=next;continue;}
-      if(line){lines.push(line);line='';}
-      for(const ch of word){
-        if(line && ctx.measureText(line+ch).width>width){lines.push(line);line=ch;}
-        else line+=ch;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
 function textCanvas(text,settings,processed=true) {
   const raw=window.MumaType.textCanvas(text,settings);
   return processed?monochrome(raw,settings):raw;
@@ -435,31 +415,30 @@ async function makePage(n,settings,processed=true) {
   await pdfPage.render({canvasContext:x,viewport,background:'rgb(255,255,255)'}).promise;
   return outputCanvasFromSource(raw,settings,chosen==='crop',processed);
 }
-function showPreview(result,pageNum,settingsString,raw){
+function showPreview(result,pageNum,raw){
   rawPreview=raw;
   preview.width=result.width;preview.height=result.height;
   preview.getContext('2d').drawImage(result,0,0);
-  lastPreview=result;lastPreviewPage=pageNum;lastPreviewSettings=settingsString;
+  lastPreview=result;lastPreviewPage=pageNum;
   $('dimensions').textContent=result.width+' × '+result.height+' dots · ~'+(result.height*25.4/203).toFixed(1)+' mm paper';
   updateControls();
 }
 async function updatePreview() {
   if(!source || busy)return;
-  const run=++previewSequence,n=pageNumber(),settings=options(),settingKey=JSON.stringify(settings);
+  const run=++previewSequence,n=pageNumber(),settings=options();
   status('Rendering page '+n+'…');
   try {
     const raw=await getRawPage(n,settings);
     if(run!==previewSequence)return;
     const result=bitmapFromRaw(raw,settings);
     if(run!==previewSequence)return;
-    showPreview(result,n,settingKey,raw);
+    showPreview(result,n,raw);
     renderComparison(raw,settings);
     if(source.kind==='pdf'){
       const page=await source.pdf.getPage(n);
       const info=await pageAnalysis(page,n,settings);
       if(run!==previewSequence)return;
       const choice=settings.layout==='auto' ? info.mode : settings.layout;
-      displayedPDFLayout=choice;
       $('type-tools').hidden = choice!=='reflow';
       $('layout-advice').hidden=false;
       $('layout-advice').textContent=(settings.layout==='auto'
@@ -505,7 +484,6 @@ async function printPages(first,last){
   updateControls();
   const progress=$('progress');progress.hidden=false;progress.value=0;
   const settings=options(),count=last-first+1;
-  let sent=0;
   async function send(bytes){
     for(let i=0;i<bytes.length;i+=20){
       if(abortRequested)throw new Error('Printing stopped by user; the current page may be incomplete.');
@@ -513,7 +491,6 @@ async function printPages(first,last){
       const chunk=bytes.slice(i,i+20);
       if(writer.writeValueWithoutResponse)await writer.writeValueWithoutResponse(chunk);
       else await writer.writeValue(chunk);
-      sent+=chunk.length;
       await sleep(35);
     }
   }
