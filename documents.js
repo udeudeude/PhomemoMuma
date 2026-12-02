@@ -194,6 +194,7 @@ async function loadDocument(file) {
       next = { kind:'text', text:await file.text(), pages:1, name:file.name };
     } else { throw new Error('Please choose a PDF, photograph, or plain text file.'); }
     if (sequence !== previewSequence) return;
+    priorSource=null;
     await activateSource(next);
   } catch(e) { log('Open error: ' + errorText(e)); status('Could not open file: ' + errorText(e)); }
   updateControls();
