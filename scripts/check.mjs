@@ -157,7 +157,7 @@ check('Font lab is connected to print source, specimen and editable text control
   for(const id of ['type-tools','type-lab','type-note','text-font','text-size','text-weight','text-leading','editable-text','paste-content','write-content','font-chart','font-back']) {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
-  for(const name of ['atkinson','verdana','arial','menlo','georgia']){
+  for(const name of ['atkinson','verdana','arial','menlo','georgia','spleen']){
     assert.ok(html.includes('id="type-'+name+'"'),name);
     assert.ok(html.includes('data-typeface="'+name+'"'),name);
   }
@@ -176,7 +176,7 @@ check('Font layout mathematical invariants and sample size selection', () => {
   const make = new Function('window',file('type.js')+'\nreturn window.MumaType');
   const type = make(obj);
   assert.deepEqual(type.sizes,[12,14,16,18,20]);
-  assert.equal(type.families.length,5);
+  assert.equal(type.families.length,6);
   assert.equal(type.font({font:'atkinson',fontPx:18,weight:'700'}).size,18);
   assert.ok(Math.abs(type.physicalMm(384)-48.05)<.2);
   const mock={measureText:(s)=>({width:s.length*6})};
@@ -185,6 +185,25 @@ check('Font layout mathematical invariants and sample size selection', () => {
   const longWord=type.wrap(mock,'longerword',55);
   assert.equal(longWord.join(''),'longerword');
   assert.ok([...lines,...longWord].every(s=>s.length*6<=55));
+});
+
+
+check('Exact 6×12 bitmap font parser and monochrome glyph geometry', () => {
+  const api=new Function('window',file('type.js')+'\nreturn window.MumaType')({});
+  const glyphs=api.parseSpleen(file('fonts/spleen-6x12.bdf'));
+  assert.ok(glyphs.size>=500);
+  for(const code of [32,48,49,63,65,73,79,97,108,109,110,114]){
+    assert.ok(glyphs.has(code),'ASCII '+code);
+    assert.equal(glyphs.get(code).advance,6);
+    assert.equal(glyphs.get(code).rows.length,12);
+  }
+  const fixed=api.font({font:'spleen',fontPx:20,weight:'700'});
+  assert.equal(fixed.size,12);
+  assert.equal(fixed.weight,'400');
+  assert.ok(html.includes('data-typeface="spleen"'));
+  assert.ok(sw.includes('./fonts/spleen-6x12.bdf'));
+  assert.ok(fs.existsSync('fonts/Spleen-LICENSE.txt'));
+  assert.match(js,/lastOutlineSize/);
 });
 
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
