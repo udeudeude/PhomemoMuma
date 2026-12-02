@@ -43,6 +43,14 @@ For a webpage, first create a PDF using the iOS share/print/export facilities an
 
 See [Prior art and technical findings](docs/PRIOR_ART.md) for related projects, original-M02 caveats, and a prioritized plan to replace slow fixed-delay transmission with verified Bluetooth flow control without jeopardizing the existing working path.
 
+## Small readable text and cross-app import
+
+- **Type laboratory:** compare five outline fonts at 12–20 actual printer dots alongside the native unantialiased **Spleen 6×12** pixel font. Tap **Small-font test** for an on-screen comparison or prepare a compact physical calibration sheet. The default for editable text and PDF reflow is **18-dot bold Atkinson Hyperlegible Next**, pending physical testing.
+- **Offline font assets:** Atkinson Hyperlegible Next (SIL Open Font License) and Spleen 6×12 (BSD-2-Clause) are bundled in `fonts/` and included in the service worker cache.
+- **Quick intake:** use **Paste clipboard** for accessible image or text clipboard content, **Write text** for direct composition or manual long-press paste, or the existing Files/Photos pickers. Clipboard APIs can be restricted in Bluefy; manual paste is the fallback.
+- **Offline startup:** PDF.js is loaded **only if a PDF is opened**. The main app, text, and photographs no longer depend on waiting for the external PDF renderer. Initial PDF loading may still require a connection unless PDF.js was previously cached.
+- **Physical legibility is not yet verified.** See [Tiny-type research and test procedure](docs/TYPOGRAPHY.md).
+
 ## Dithering comparison
 
 Open an image, then inspect **Compare print textures** directly below the actual-size preview. Four rendering methods appear in a two-column grid using the **same 384-dot-wide source detail**, at the same contrast setting:
@@ -68,7 +76,7 @@ PhomemoMuma now **attempts a passive subscription** to the M02's `FF03` notifica
 
 **Awaiting physical verification:** the PDF/document printing workflow, high-length multipage jobs, four-method dithering output on paper, and FF03 notifications on the original M02. The built-in two-page PDF fixture has been structurally checked, but the browser rendering path has not yet been tested in Bluefy. Images and PDFs are processed within the browser without being uploaded to a service.
 
-The PDF renderer uses Mozilla PDF.js, currently referenced by its pinned version on a content-delivery network. A network connection may be necessary the first time the renderer is fetched; offline reuse is cached where the browser supports it. Do not assume offline PDF printing is guaranteed until it has been tested in Bluefy.
+The PDF renderer uses Mozilla PDF.js, currently referenced by its pinned version on a content-delivery network and loaded only for PDFs. A network connection may be necessary the first time the renderer is fetched; offline reuse is cached where the browser supports it. Do not assume offline PDF printing is guaranteed until it has been tested in Bluefy.
 
 ## Validation
 
