@@ -7,6 +7,22 @@ const SERVICE = '0000ff00-0000-1000-8000-00805f9b34fb';
 const WRITE = '0000ff02-0000-1000-8000-00805f9b34fb';
 const NOTIFY = '0000ff03-0000-1000-8000-00805f9b34fb';
 const PDF_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const PDF_SCRIPT = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+let pdfLoadPromise=null;
+async function ensurePDFRenderer(){
+  if(window.pdfjsLib)return window.pdfjsLib;
+  if(!pdfLoadPromise){
+    pdfLoadPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=PDF_SCRIPT;
+      script.async=true;
+      script.onload=()=>window.pdfjsLib?resolve(window.pdfjsLib):reject(Error('PDF renderer did not initialize'));
+      script.onerror=()=>reject(Error('PDF support is not cached. Connect once to load the PDF reader.'));
+      document.head.appendChild(script);
+    }).catch(error=>{pdfLoadPromise=null;throw error});
+  }
+  return pdfLoadPromise;
+}
 const preview = $('preview');
 let source = null, device = null, writer = null, busy = false, abortRequested = false;
 let previewSequence = 0, lastPreview = null, lastPreviewPage = 0, lastPreviewSettings = '';
@@ -167,9 +183,9 @@ async function loadDocument(file) {
   try {
     let next;
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-      if (!window.pdfjsLib) throw new Error('PDF renderer unavailable. Connect to the internet once and reload this page in Bluefy.');
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
-      const loading = window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableScripting: false });
+      const pdfLib=await ensurePDFRenderer();
+      pdfLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+      const loading = pdfLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableScripting: false });
       const pdf = await loading.promise;
       next = { kind:'pdf', pdf, pages:pdf.numPages, name:file.name };
     } else if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)) {
