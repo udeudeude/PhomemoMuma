@@ -61,7 +61,7 @@
    <option value="verdana">Verdana</option>
    <option value="arial">Arial</option>
    <option value="menlo">Menlo</option>
-   <option value="georgia">Georgia</option>
+   <option value="georgia">Georgia</option><option value="spleen">Spleen 6×12 (pixel font)</option>
  </select></label>
  <label>Size in printer dots<select id="text-size">
    <option value="12">12 (experimental)</option>
@@ -113,13 +113,14 @@
 </div>
 <div id="type-lab" class="dither-panel" hidden>
  <div class="section-head small"><h3>Small-type laboratory</h3><button type="button" class="quiet" id="close-type-lab">Hide</button></div>
- <p class="hint">Actual printer dots at five nominal sizes: 12, 14, 16, 18, 20. Compare <strong>I, l, 1, O, 0, B, 8, r, n, m</strong>. These previews are not proof of physical readability.</p>
+ <p class="hint">Actual printer dots at five nominal sizes: 12, 14, 16, 18, 20. The sixth specimen is a fixed 6×12 bitmap font without anti-aliasing. Compare <strong>I, l, 1, O, 0, B, 8, r, n, m</strong>. These previews are not proof of physical readability.</p>
  <div class="comparison-grid type-grid" role="group" aria-label="Select a small print typeface">
    <button type="button" class="comparison-choice" data-typeface="atkinson"><strong>Atkinson Hyperlegible Next</strong><canvas id="type-atkinson" width="384" height="245"></canvas></button>
    <button type="button" class="comparison-choice" data-typeface="verdana"><strong>Verdana</strong><canvas id="type-verdana" width="384" height="245"></canvas></button>
    <button type="button" class="comparison-choice" data-typeface="arial"><strong>Arial</strong><canvas id="type-arial" width="384" height="245"></canvas></button>
    <button type="button" class="comparison-choice" data-typeface="menlo"><strong>Menlo</strong><canvas id="type-menlo" width="384" height="245"></canvas></button>
    <button type="button" class="comparison-choice" data-typeface="georgia"><strong>Georgia</strong><canvas id="type-georgia" width="384" height="245"></canvas></button>
+   <button type="button" class="comparison-choice" data-typeface="spleen"><strong>Spleen 6×12 · exact pixels</strong><canvas id="type-spleen" width="384" height="245"></canvas></button>
  </div>
  <div class="button-row"><button id="font-chart" type="button" class="quiet">Prepare full printable font test</button><button id="font-back" type="button" class="quiet" hidden>Return to previous document</button></div>
  <p class="hint">Selecting a typeface changes readable-text rendering. The full font test uses the same monochrome printing pipeline as documents. The 12–16 dot sizes are experimental.</p>
