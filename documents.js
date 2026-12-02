@@ -231,9 +231,9 @@ async function activateSource(next) {
     $('edit-text-label').hidden = source.kind !== 'text';
     if (source.kind === 'text') $('editable-text').value = source.text;
     $('font-back').hidden = !priorSource;
-    $('filename').textContent = file.name;
+    $('filename').textContent = source.name || 'Untitled';
     setPages(source.pages);
-    log('Loaded ' + file.name + ' (' + source.pages + ' pages)');
+    log('Loaded ' + (source.name || 'Untitled') + ' (' + source.pages + ' pages)');
     status('File opened. Preparing monochrome print preview…');
     await updatePreview();
 }
