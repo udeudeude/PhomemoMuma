@@ -16,8 +16,9 @@
   <label class="picker" for="document-file"><span class="picker-icon">↑</span><strong>Choose a PDF, image, or text file</strong><span>Files · Photos · Downloads</span></label>
   <input id="document-file" type="file" accept=".pdf,application/pdf,image/*,.txt,.md,.csv,text/plain" hidden>
   <input id="photo-file" type="file" accept="image/*" hidden>
-  <div class="button-row"><button id="paste-content" type="button" class="quiet">Paste clipboard</button><button id="write-content" type="button" class="quiet">Write text</button><button id="show-type-lab" type="button" class="quiet">Small-font test</button><button id="photo-choose" type="button" class="quiet">Choose photo</button><button id="sample-pdf" type="button" class="quiet">Open sample PDF (2 pages)</button></div><p id="filename" class="file-meta">No file selected</p>
-  <p class="hint">No document is uploaded. Conversion happens locally in this browser.</p>
+  <div class="button-row main-intake"><button id="paste-content" type="button" class="quiet">Paste</button><button id="write-content" type="button" class="quiet">Write text</button><button id="photo-choose" type="button" class="quiet">Choose photo</button></div><p id="filename" class="file-meta">No file selected</p>
+  <details class="developer-tools"><summary>Test and calibration tools</summary><div class="button-row"><button id="sample-pdf" type="button" class="quiet">Open sample PDF (2 pages)</button><button id="show-type-lab" type="button" class="quiet">Small-font comparison</button></div></details>
+  <p class="hint">No document is uploaded. Conversion happens locally on your iPhone. You can also drop a file here on a computer or iPad.</p>
 </div>
 <div class="card" id="page-selection">
   <h3 class="card-title">Page selection</h3>
