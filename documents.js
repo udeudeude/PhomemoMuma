@@ -414,7 +414,7 @@ function showPreview(result,pageNum,settingsString,raw){
   preview.width=result.width;preview.height=result.height;
   preview.getContext('2d').drawImage(result,0,0);
   lastPreview=result;lastPreviewPage=pageNum;lastPreviewSettings=settingsString;
-  $('dimensions').textContent=result.width+' × '+result.height+' dots';
+  $('dimensions').textContent=result.width+' × '+result.height+' dots · ~'+(result.height*25.4/203).toFixed(1)+' mm paper';
   updateControls();
 }
 async function updatePreview() {
@@ -554,8 +554,8 @@ function updateTypefaceSelection(){
     button.setAttribute('aria-pressed',String(button.dataset.typeface===$('text-font').value));
   const px=Number($('text-size').value);
   $('type-note').textContent=bitmap?
-    'Spleen is a fixed, unantialiased 6×12-dot pixel font. Its true printed readability on this M02 needs a physical test. Latin scripts only.':
-    px+' nominal printer dots ('+window.MumaType.physicalMm(px).toFixed(2)+' mm). Actual letter height is smaller. Sizes 12–16 need confirmation on paper.';
+    'Spleen is fixed at 6×12 dots: about '+Math.floor((384-2*Number($('margin').value))/6)+' monospaced characters per line, with a 1.50 mm cell. Its legibility needs a physical test.':
+    px+' nominal printer dots ('+window.MumaType.physicalMm(px).toFixed(2)+' mm). Actual glyph height is smaller. Sizes 12–16 need confirmation on paper.';
   $('leading-value').textContent=Number($('text-leading').value).toFixed(2);
 }
 $('show-type-lab').addEventListener('click',()=>showTypeLab(true));
