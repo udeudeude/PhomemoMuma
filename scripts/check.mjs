@@ -266,6 +266,11 @@ check('Automatic layout handles prose, diagrams, and two-column layouts conserva
   assert.ok(one.estimatedDotHeight<12);
   assert.match(layout.extract(prose),/quick brown fox/);
   assert.ok(layout.extract(prose).length>300);
+  const ops={paintImageXObject:85,constructPath:91};
+  assert.equal(layout.inspectGraphics([85],ops).hasImages,true);
+  assert.equal(layout.inspectGraphics([91,91,91],ops).complexVectors,true);
+  assert.equal(layout.inspectGraphics([91],ops).complexVectors,false);
+  assert.equal(layout.inspectGraphics([],ops).hasImages,false);
 });
 
 check('Automatic PDF layout is on by default and manual choices remain available', () => {
