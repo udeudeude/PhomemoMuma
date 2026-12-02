@@ -17,3 +17,5 @@ jobs:
           node-version: '22'
       - name: Validate document app, UI controls and sample PDF
         run: node scripts/check.mjs
+      - name: Exercise browser import, PDF preview and editor flows
+        run: node scripts/smoke.mjs
