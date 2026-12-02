@@ -31,10 +31,12 @@
 <div class="card">
   <h3 class="card-title">How should it fit?</h3>
   <div class="radio-stack">
+    <label id="auto-choice" hidden><input type="radio" name="layout" value="auto"><span><strong>Automatic <small>(recommended)</small></strong><small>Keep artwork intact; rewrap dense, single-column text when it would print too small.</small></span></label>
     <label><input type="radio" name="layout" value="fit" checked><span><strong>Whole page</strong><small>Exact page layout, reduced to the paper width. Small text may be illegible.</small></span></label>
     <label><input type="radio" name="layout" value="crop"><span><strong>Trim blank margins</strong><small>Preserve layout, enlarge the actual content.</small></span></label>
     <label id="reflow-choice"><input type="radio" name="layout" value="reflow"><span><strong>Readable text</strong><small>For PDFs with selectable text. Rewraps at an ordinary reading size; loses complex layouts.</small></span></label>
   </div>
+  <p id="layout-advice" class="hint layout-advice" role="status" hidden></p>
   <div id="photo-orientation" class="image-orientation" hidden>
     <h3 class="card-title">Photo orientation</h3>
     <p class="subtle">A sideways photo uses more paper length and can print larger. The preview shows the exact direction on the roll.</p>
@@ -132,5 +134,6 @@
 </main>
 <script src="./dither.js" defer></script>
 <script src="./type.js" defer></script>
+<script src="./layout.js" defer></script>
 <script src="./documents.js" defer></script>
 </body></html>
