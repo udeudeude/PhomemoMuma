@@ -137,16 +137,33 @@ function specimen(fontId, settings={}){
  return canvas;
 }
 function calibrationSheet(settings={}){
- const separator=12;
+ // A single short physical calibration chart: four sizes per outline font
+ // and native 12-dot bitmap type. About 104 mm of paper at 203 dpi.
+ const regularHeight=145,bitmapHeight=102;
  const sheet=document.createElement('canvas');
- sheet.width=WIDTH;sheet.height=families.length*(245+separator)+18;
+ sheet.width=WIDTH;sheet.height=(families.length-1)*regularHeight+bitmapHeight+12;
  const ctx=sheet.getContext('2d',{willReadFrequently:true});
  ctx.fillStyle='#fff';ctx.fillRect(0,0,sheet.width,sheet.height);
- families.forEach((f,i)=>{
-  const y=8+i*(245+separator);
-  ctx.drawImage(specimen(f.id,settings),0,y);
-  ctx.fillStyle='#000';ctx.fillRect(10,y+249,WIDTH-20,1);
- });
+ ctx.fillStyle='#000';ctx.textBaseline='top';
+ let y=8;
+ for(const face of families){
+   ctx.font='700 14px Arial,sans-serif';ctx.fillText(face.label,10,y);
+   ctx.fillRect(10,y+22,WIDTH-20,1);
+   if(face.id==='spleen'){
+     ctx.font='700 12px Arial,sans-serif';ctx.fillText('12',10,y+34);
+     drawSpleen(ctx,'Il1 O0 B8 rn m 5S',46,y+35);
+     drawSpleen(ctx,'The quick brown fox',46,y+59);
+     ctx.fillRect(10,y+bitmapHeight-4,WIDTH-20,1);y+=bitmapHeight;
+   }else{
+     const values=[12,14,16,18],starts=[30,53,77,102];
+     for(let i=0;i<values.length;i++){
+       ctx.font='700 12px Arial,sans-serif';ctx.fillText(String(values[i]),10,y+starts[i]+2);
+       ctx.font='700 '+values[i]+'px '+face.family;
+       ctx.fillText('Il1 0O B8 rn m 5S',46,y+starts[i]);
+     }
+     ctx.fillRect(10,y+regularHeight-4,WIDTH-20,1);y+=regularHeight;
+   }
+ }
  return sheet;
 }
 root.MumaType=Object.freeze({families,sizes,font,wrap,textCanvas,specimen,calibrationSheet,ready,physicalMm,parseSpleen,drawSpleen});
