@@ -50,6 +50,7 @@ See [Prior art and technical findings](docs/PRIOR_ART.md) for related projects, 
 - **Quick intake:** use **Paste clipboard** for accessible image or text clipboard content, **Write text** for direct composition or manual long-press paste, or the existing Files/Photos pickers. Clipboard APIs can be restricted in Bluefy; manual paste is the fallback.
 - **Offline startup:** PDF.js is loaded **only if a PDF is opened**. The main app, text, and photographs no longer depend on waiting for the external PDF renderer. Initial PDF loading may still require a connection unless PDF.js was previously cached.
 - **Physical legibility is not yet verified.** See [Tiny-type research and test procedure](docs/TYPOGRAPHY.md).
+- **Dot inspection:** tap **Zoom 2×** above the paper proof to examine individual black pixels; this only changes viewing scale, never the actual print bitmap. The preview now estimates the paper length in millimeters.
 
 ## Dithering comparison
 
