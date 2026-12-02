@@ -206,6 +206,35 @@ check('Exact 6×12 bitmap font parser and monochrome glyph geometry', () => {
   assert.match(js,/lastOutlineSize/);
 });
 
+
+check('PDF renderer is lazy so offline non-PDF use is independent', () => {
+  assert.ok(!html.includes('<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js'));
+  assert.ok(js.includes('async function ensurePDFRenderer()'));
+  assert.ok(js.includes('const pdfLib=await ensurePDFRenderer()'));
+  assert.ok(sw.includes('PDF_SCRIPTS'));
+  assert.ok(js.includes('await activateSource(next)'));
+});
+
+check('Font calibration is short enough to print economically', () => {
+  const canvasFactory=() => {
+    const c={width:0,height:0};
+    const ctx={fillRect(){},fillText(){},drawImage(){},measureText:s=>({width:s.length*8})};
+    c.getContext=()=>ctx;
+    return c;
+  };
+  const doc={createElement:(tag)=>{assert.equal(tag,'canvas');return canvasFactory();}};
+  const root={};
+  const make=new Function('window','document',file('type.js')+'\nreturn window.MumaType');
+  const type=make(root,doc);
+  // This unit tests the canvas dimensions; full visual inspection needs a browser.
+  const glyphs=type.parseSpleen(file('fonts/spleen-6x12.bdf'));
+  assert.ok(glyphs.size>=500);
+  assert.ok(file('type.js').includes('regularHeight=145,bitmapHeight=102'));
+  const specimenHeight=(type.families.length-1)*145+102+12;
+  assert.ok(specimenHeight < 1000);
+  assert.ok(type.physicalMm(specimenHeight) < 125);
+});
+
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
   assert.ok(html.includes('value="4" selected'));
   assert.ok(html.includes('4 (clearest in first test)'));
