@@ -15,6 +15,7 @@ let notificationsActive = false, notificationStats = {credits:0,completed:0,othe
 let pendingCompletion = null;
 let photoRotate = 0;
 let priorSource = null;
+let lastOutlineSize='18',lastOutlineWeight='700';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function log(s) { $('log').textContent += '\n' + s; }
 function status(s) { $('message').textContent = s; }
@@ -524,10 +525,20 @@ async function showTypeLab(open=true) {
   } catch(e){log('Font preview error: '+errorText(e));status('Font comparison failed: '+errorText(e))}
 }
 function updateTypefaceSelection(){
+  const bitmap=$('text-font').value==='spleen';
+  if(bitmap && !$('text-size').disabled){
+    lastOutlineSize=$('text-size').value;lastOutlineWeight=$('text-weight').value;
+    $('text-size').value='12';$('text-weight').value='400';
+  }else if(!bitmap && $('text-size').disabled){
+    $('text-size').value=lastOutlineSize;$('text-weight').value=lastOutlineWeight;
+  }
+  $('text-size').disabled=bitmap;$('text-weight').disabled=bitmap;
   for(const button of document.querySelectorAll('[data-typeface]'))
     button.setAttribute('aria-pressed',String(button.dataset.typeface===$('text-font').value));
   const px=Number($('text-size').value);
-  $('type-note').textContent=px+' nominal printer dots ('+window.MumaType.physicalMm(px).toFixed(2)+' mm). Actual letter height is smaller. Sizes 12–16 need confirmation on paper.';
+  $('type-note').textContent=bitmap?
+    'Spleen is a fixed, unantialiased 6×12-dot pixel font. Its true printed readability on this M02 needs a physical test. Latin scripts only.':
+    px+' nominal printer dots ('+window.MumaType.physicalMm(px).toFixed(2)+' mm). Actual letter height is smaller. Sizes 12–16 need confirmation on paper.';
   $('leading-value').textContent=Number($('text-leading').value).toFixed(2);
 }
 $('show-type-lab').addEventListener('click',()=>showTypeLab(true));
