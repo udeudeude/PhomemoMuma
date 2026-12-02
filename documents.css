@@ -48,3 +48,10 @@
 /* Show automatic layout advice without blocking document controls. */
 .layout-advice{background:#f5f8fd;border-left:3px solid #7f9dbd;border-radius:4px;padding:10px 12px;margin-top:11px;line-height:1.5}
 #auto-choice input{accent-color:#1766c7}
+
+/* Keep development tests accessible without competing with everyday print actions. */
+.developer-tools{margin-top:12px;border-top:1px solid #e4e8ef;padding-top:10px;color:#677387;font-size:.82rem}
+.developer-tools summary{cursor:pointer;font-weight:600}
+.developer-tools .button-row{margin-top:10px}
+.picker.drag-hover{border-color:#1766c7;background:#e7f2ff;outline:2px solid #1766c7}
+.main-intake{gap:7px}
