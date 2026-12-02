@@ -668,6 +668,12 @@ $('print-range').addEventListener('click',()=>{
   printPages(first,last);
 });
 $('cancel').addEventListener('click',()=>{abortRequested=true;status('Stopping transmission…');});
+$('preview-zoom').addEventListener('click',()=>{
+  const frame=document.querySelector('.paper-frame');
+  const zoom=frame.classList.toggle('zoomed');
+  $('preview-zoom').setAttribute('aria-pressed',String(zoom));
+  $('preview-zoom').textContent=zoom?'Fit width':'Zoom 2×';
+});
 $('save-image').addEventListener('click',savePreview);
 $('copy-log').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText($('log').textContent);status('Report copied.');}
