@@ -95,7 +95,21 @@ function analyze(content,pageWidth,printableWidth=360) {
  else reason='Text appears large enough to keep its layout after trimming blank margins.';
  return {mode,reason,estimatedDotHeight:Math.round(scaled*10)/10,chars,lineCount:lines.length,possibleColumns:complex,textHeavy,hasText:chars>0};
 }
-const api=Object.freeze({analyze,extract,records,linesFor});
+
+function inspectGraphics(functionCodes,ops) {
+ if(!Array.isArray(functionCodes) || !ops)return {hasImages:false,complexVectors:false,inspected:false};
+ const imageNames=[
+  'paintImageMaskXObject','paintImageMaskXObjectGroup','paintImageXObject',
+  'paintInlineImageXObject','paintInlineImageXObjectGroup','paintImageXObjectRepeat',
+  'paintImageMaskXObjectRepeat','paintSolidColorImageMask'
+ ];
+ const imageCodes=new Set(imageNames.map(name=>ops[name]).filter(v=>typeof v==='number'));
+ const images=functionCodes.filter(code=>imageCodes.has(code)).length;
+ const vectors=typeof ops.constructPath==='number'
+   ? functionCodes.filter(code=>code===ops.constructPath).length : 0;
+ return {hasImages:images>0,complexVectors:vectors>=3,images,vectorPaths:vectors,inspected:true};
+}
+const api=Object.freeze({analyze,extract,records,linesFor,inspectGraphics});
 if(typeof module!=='undefined' && module.exports)module.exports=api;
 else root.MumaLayout=api;
 })(typeof window!=='undefined'?window:{});
