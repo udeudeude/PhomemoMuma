@@ -372,6 +372,26 @@ async function pageAnalysis(pdfPage,n,settings){
   const content=await pdfPage.getTextContent();
   const advice=window.MumaLayout.analyze(content,width,PRINT_WIDTH-settings.margin*2);
   advice.text=window.MumaLayout.extract(content);
+  // Text alone cannot reveal photographs or diagrams embedded in a PDF.
+  // Auto mode only discards original geometry after checking the operator list.
+  if(advice.mode==='reflow'){
+    try{
+      if(typeof pdfPage.getOperatorList!=='function' || !window.pdfjsLib?.OPS)
+        throw Error('Graphics inspection is not supported');
+      const operations=await pdfPage.getOperatorList();
+      const graphic=window.MumaLayout.inspectGraphics(operations.fnArray,window.pdfjsLib.OPS);
+      if(!graphic.inspected)throw Error('No graphics information returned');
+      advice.graphics=graphic;
+      if(graphic.hasImages || graphic.complexVectors){
+        advice.mode='crop';
+        advice.reason='Images or substantial vector artwork detected. Keeping page geometry prevents losing illustrations; choose Readable text to override.';
+      }
+    }catch(e){
+      advice.mode='crop';
+      advice.reason='Could not safely inspect graphics. Keeping the original layout; choose Readable text if the page is prose-only.';
+      log('Automatic graphics inspection: '+errorText(e));
+    }
+  }
   source.analyses.set(key,advice);
   return advice;
 }
