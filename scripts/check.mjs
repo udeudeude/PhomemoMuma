@@ -180,9 +180,11 @@ check('Font layout mathematical invariants and sample size selection', () => {
   assert.equal(type.font({font:'atkinson',fontPx:18,weight:'700'}).size,18);
   assert.ok(Math.abs(type.physicalMm(384)-48.05)<.2);
   const mock={measureText:(s)=>({width:s.length*6})};
-  const lines=type.wrap(mock,'First second third longerword',55);
-  assert.equal(lines.join(' '),'First second third longerword');
-  assert.ok(lines.every(s=>s.length*6<=55));
+  const lines=type.wrap(mock,'First second third',55);
+  assert.equal(lines.join(' '),'First second third');
+  const longWord=type.wrap(mock,'longerword',55);
+  assert.equal(longWord.join(''),'longerword');
+  assert.ok([...lines,...longWord].every(s=>s.length*6<=55));
 });
 
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
