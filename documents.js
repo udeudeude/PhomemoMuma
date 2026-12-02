@@ -32,6 +32,7 @@ let pendingCompletion = null;
 let photoRotate = 0;
 let priorSource = null;
 let lastOutlineSize='18',lastOutlineWeight='700';
+let displayedPDFLayout=null;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function log(s) { $('log').textContent += '\n' + s; }
 function status(s) { $('message').textContent = s; }
@@ -220,11 +221,12 @@ async function activateSource(next) {
     $('photo-orientation').hidden = source.kind !== 'image';
     $('document-orientation').hidden = source.kind === 'image';
     $('page-selection').hidden = source.pages === 1;
+    $('auto-choice').hidden = source.kind !== 'pdf';
     $('reflow-choice').hidden = source.kind !== 'pdf';
-    // Reflow only applies to selectable PDF text; other formats use fit or trim.
-    if (source.kind !== 'pdf' && document.querySelector('input[name="layout"]:checked').value === 'reflow') {
-      document.querySelector('input[name="layout"][value="fit"]').checked = true;
-    }
+    $('layout-advice').hidden = source.kind !== 'pdf';
+    displayedPDFLayout=null;
+    // A PDF begins in conservative automatic mode. Images/text retain original page fit.
+    document.querySelector('input[name="layout"][value="'+(source.kind==='pdf'?'auto':'fit')+'"]').checked = true;
     $('photo-choose').textContent = 'Choose photo';
     $('type-tools').hidden = !(source.kind === 'text' || (source.kind === 'pdf' && document.querySelector('input[name="layout"]:checked').value === 'reflow'));
     $('editable-text').hidden = source.kind !== 'text';
@@ -309,7 +311,7 @@ function rawKey(n,settings) {
 async function getRawPage(n,settings) {
   const key=rawKey(n,settings),nowSource=source;
   if(rawCache && rawCache.source===nowSource && rawCache.key===key)return rawCache.canvas;
-  if(source && (source.kind==='text' || source.kind==='font-test' || (source.kind==='pdf' && settings.layout==='reflow'))) await window.MumaType.ready();
+  if(source && (source.kind==='text' || source.kind==='font-test' || (source.kind==='pdf' && (settings.layout==='reflow'||settings.layout==='auto')))) await window.MumaType.ready();
   const raw=await makePage(n,settings,false);
   if(source===nowSource)rawCache={source:nowSource,key,canvas:raw};
   return raw;
@@ -361,19 +363,21 @@ function textCanvas(text,settings,processed=true) {
   const raw=window.MumaType.textCanvas(text,settings);
   return processed?monochrome(raw,settings):raw;
 }
-async function extractText(page) {
-  const items=(await page.getTextContent()).items;
-  let s='',prevY=null;
-  for(const item of items){
-    if(typeof item.str!=='string')continue;
-    const y=item.transform?item.transform[5]:null;
-    if(prevY!==null && y!==null && Math.abs(y-prevY)>3)s+='\n';
-    else if(s&&!/[\s\n]$/.test(s)&&item.str&&!/^[,.;:!?)\]}]/.test(item.str))s+=' ';
-    s+=item.str;
-    if(item.hasEOL){s+='\n';prevY=null;}
-    else if(y!==null)prevY=y;
-  }
-  return s.trim();
+async function pageAnalysis(pdfPage,n,settings){
+  if(!source || source.kind!=='pdf')return null;
+  if(!source.analyses)source.analyses=new Map();
+  const width=pdfPage.getViewport({scale:1,rotation:(pdfPage.rotate+settings.rotate)%360}).width;
+  const key=JSON.stringify([n,width,settings.margin]);
+  if(source.analyses.has(key))return source.analyses.get(key);
+  const content=await pdfPage.getTextContent();
+  const advice=window.MumaLayout.analyze(content,width,PRINT_WIDTH-settings.margin*2);
+  advice.text=window.MumaLayout.extract(content);
+  source.analyses.set(key,advice);
+  return advice;
+}
+async function extractText(page){
+  const content=await page.getTextContent();
+  return window.MumaLayout.extract(content);
 }
 async function makePage(n,settings,processed=true) {
   if(!source)throw new Error('Choose a document first.');
@@ -393,10 +397,12 @@ async function makePage(n,settings,processed=true) {
     return outputCanvasFromSource(raw,settings,settings.layout==='crop',processed);
   }
   const pdfPage=await source.pdf.getPage(n);
-  if(settings.layout==='reflow'){
-    const text=await extractText(pdfPage);
-    if(text.length>0)return textCanvas(text,settings,processed);
-    log('Page '+n+' has no selectable text; falling back to whole-page rendering.');
+  const advice=(settings.layout==='auto'||settings.layout==='reflow')?await pageAnalysis(pdfPage,n,settings):null;
+  const chosen=settings.layout==='auto'?(advice?.mode||'crop'):settings.layout;
+  if(chosen==='reflow'){
+    const text=advice?.text || await extractText(pdfPage);
+    if(text.trim())return textCanvas(text,settings,processed);
+    log('Page '+n+' has no selectable text; preserving layout instead.');
   }
   const rotation=(pdfPage.rotate+settings.rotate)%360;
   const base=pdfPage.getViewport({scale:1,rotation});
@@ -407,7 +413,7 @@ async function makePage(n,settings,processed=true) {
   const x=raw.getContext('2d',{alpha:false,willReadFrequently:true});
   x.fillStyle='white';x.fillRect(0,0,raw.width,raw.height);
   await pdfPage.render({canvasContext:x,viewport,background:'rgb(255,255,255)'}).promise;
-  return outputCanvasFromSource(raw,settings,settings.layout==='crop',processed);
+  return outputCanvasFromSource(raw,settings,chosen==='crop',processed);
 }
 function showPreview(result,pageNum,settingsString,raw){
   rawPreview=raw;
@@ -419,7 +425,6 @@ function showPreview(result,pageNum,settingsString,raw){
 }
 async function updatePreview() {
   if(!source || busy)return;
-  $('type-tools').hidden = !(source.kind === 'text' || (source.kind === 'pdf' && options().layout==='reflow'));
   const run=++previewSequence,n=pageNumber(),settings=options(),settingKey=JSON.stringify(settings);
   status('Rendering page '+n+'…');
   try {
@@ -429,6 +434,20 @@ async function updatePreview() {
     if(run!==previewSequence)return;
     showPreview(result,n,settingKey,raw);
     renderComparison(raw,settings);
+    if(source.kind==='pdf'){
+      const page=await source.pdf.getPage(n);
+      const info=await pageAnalysis(page,n,settings);
+      if(run!==previewSequence)return;
+      const choice=settings.layout==='auto' ? info.mode : settings.layout;
+      displayedPDFLayout=choice;
+      $('type-tools').hidden = choice!=='reflow';
+      $('layout-advice').hidden=false;
+      $('layout-advice').textContent=(settings.layout==='auto'
+        ? 'Automatic: '+(choice==='reflow'?'readable text':'trimmed original page')+'. '
+        : 'Selected: '+(choice==='reflow'?'readable text':choice==='crop'?'trimmed original page':'whole original page')+'. ')
+        + info.reason
+        + (info.hasText?' Approximate smallest typical text: '+info.estimatedDotHeight+' dots after full-page reduction.':' Scanned pages usually need layout-preserving printing.');
+    }else{$('type-tools').hidden = source.kind!=='text';$('layout-advice').hidden=true;}
     status('Ready: page '+n+' of '+source.pages+'.');
   }catch(e){if(run===previewSequence){status('Preview error: '+errorText(e));log('Preview error: '+errorText(e));}}
 }
