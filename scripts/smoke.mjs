@@ -102,14 +102,17 @@ const sampleItems=Array.from({length:12},(_,i)=>({
   str:'A comfortably long sentence that needs to be reflowed for narrow thermal paper.',
   transform:[11,0,0,11,52,710-i*17],height:11,width:390
 }));
+let pdfGraphics=[];
 const pdfPage={
   rotate:0,
   getTextContent:async()=>({items:sampleItems}),
+  getOperatorList:async()=>({fnArray:pdfGraphics}),
   getViewport:({scale=1,rotation=0})=>({width:612*scale,height:792*scale,rotation}),
   render:()=>({promise:Promise.resolve()})
 };
 win.pdfjsLib={
   GlobalWorkerOptions:{},
+  OPS:{paintImageXObject:85,constructPath:91},
   getDocument:()=>({promise:Promise.resolve({numPages:2,getPage:async()=>pdfPage})})
 };
 const nav={clipboard:{
@@ -153,6 +156,14 @@ await radio.crop.fire('change');
 assert.ok(node('layout-advice').textContent.includes('Selected: trimmed original page'));
 assert.equal(node('type-tools').hidden,true);
 console.log('PASS manual PDF override preserves page geometry');
+
+pdfGraphics=[85];
+await node('sample-pdf').fire('click');
+assert.equal(document.querySelector('input[name="layout"]:checked').value,'auto');
+assert.ok(node('layout-advice').textContent.includes('Automatic: trimmed original page'));
+assert.ok(node('layout-advice').textContent.includes('illustrations'));
+console.log('PASS automatic PDF retains embedded imagery instead of silently discarding it');
+pdfGraphics=[];
 
 await node('font-chart').fire('click');
 assert.ok(node('filename').textContent.includes('Small-font'));
