@@ -611,29 +611,54 @@ $('editable-text').addEventListener('input',()=>{
   updatePreview();
 });
 $('paste-content').addEventListener('click',async()=>{
-  if(!navigator.clipboard){status('Clipboard access is unavailable. Tap Write text and paste into its editor.');return;}
-  try{
-    if(typeof navigator.clipboard.read==='function'){
+  if(!navigator.clipboard){
+    status('Clipboard is unavailable. Choose Write text, then long-press and Paste.');
+    return;
+  }
+  // Some iOS browsers expose Clipboard.read() but reject it; still try readText().
+  if(typeof navigator.clipboard.read==='function'){
+    try{
       const entries=await navigator.clipboard.read();
       for(const item of entries){
-        const type=item.types.find(t=>t.startsWith('image/'));
-        if(type){
-          const blob=await item.getType(type);
-          await loadDocument(new File([blob],'Pasted image.'+type.split('/')[1],{type}));
-          return;
-        }
+        const kind=item.types.find(t=>t==='application/pdf'||t.startsWith('image/'));
+        if(!kind)continue;
+        const blob=await item.getType(kind);
+        const suffix=kind==='application/pdf'?'pdf':kind.split('/')[1];
+        await loadDocument(new File([blob],'Pasted '+(kind==='application/pdf'?'document':'image')+'.'+suffix,{type:kind}));
+        return;
       }
-    }
-    if(typeof navigator.clipboard.readText!=='function')throw Error('Clipboard text access is unavailable');
-    const pasted=await navigator.clipboard.readText();
-    if(!pasted){status('Clipboard contains no text.');return;}
-    priorSource=null;
-    await activateSource({kind:'text',pages:1,text:pasted,name:'Pasted text'});
-  }catch(e){
-    status('Clipboard access blocked in this browser. Choose Write text, then long-press in the editor and Paste.');
-    log('Clipboard: '+errorText(e));
+    }catch(e){log('Rich clipboard unavailable: '+errorText(e));}
   }
+  if(typeof navigator.clipboard.readText==='function'){
+    try{
+      const text=await navigator.clipboard.readText();
+      if(!text){status('Clipboard contains no printable text or image.');return;}
+      priorSource=null;
+      await activateSource({kind:'text',pages:1,text,name:'Pasted text'});
+      return;
+    }catch(e){log('Text clipboard unavailable: '+errorText(e));}
+  }
+  status('Bluefy blocked clipboard access. Choose Write text, then long-press in the editor and Paste.');
 });
+// Drag/drop extends the same locally processed intake pipeline on iPad or desktop.
+// iPhone's file picker remains the primary import route.
+const dropZone=document.querySelector('.picker');
+for(const target of [dropZone,document.body]){
+  target.addEventListener('dragover',event=>{
+    if(event.dataTransfer && Array.from(event.dataTransfer.types||[]).includes('Files')){
+      event.preventDefault();
+      dropZone.classList.add('drag-hover');
+    }
+  });
+  target.addEventListener('dragleave',()=>dropZone.classList.remove('drag-hover'));
+  target.addEventListener('drop',async event=>{
+    const file=event.dataTransfer?.files?.[0];
+    dropZone.classList.remove('drag-hover');
+    if(!file||busy)return;
+    event.preventDefault();event.stopPropagation();
+    await loadDocument(file);
+  });
+}
 for(const id of ['text-font','text-size','text-weight']){
   $(id).addEventListener('change',()=>{updateTypefaceSelection();updatePreview();});
 }
