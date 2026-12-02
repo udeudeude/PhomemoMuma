@@ -235,6 +235,15 @@ check('Font calibration is short enough to print economically', () => {
   assert.ok(type.physicalMm(specimenHeight) < 125);
 });
 
+
+check('Two-times zoom preserves original raster data', () => {
+  assert.ok(html.includes('id="preview-zoom"'));
+  assert.ok(js.includes("frame.classList.toggle('zoomed')"));
+  assert.ok(file('documents.css').includes('image-rendering:pixelated'));
+  assert.ok(file('documents.css').includes('.paper-frame.zoomed #preview'));
+  assert.ok(js.includes("lastPreview=result"));
+});
+
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
   assert.ok(html.includes('value="4" selected'));
   assert.ok(html.includes('4 (clearest in first test)'));
