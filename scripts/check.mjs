@@ -22,6 +22,7 @@ check('JavaScript parses', () => {
   new Function(sw);
   new Function(file('muma.js'));
   new Function(file('dither.js'));
+  new Function(file('type.js'));
 });
 
 check('All DOM identifiers referenced by the document printer exist', () => {
@@ -75,12 +76,12 @@ check('In-browser PDF fixture is structurally valid', () => {
 });
 
 check('Entry point and offline asset links are internally consistent', () => {
-  for (const asset of ['documents.js','dither.js','documents.css','muma.css','manifest.webmanifest']) {
+  for (const asset of ['documents.js','dither.js','type.js','documents.css','muma.css','manifest.webmanifest']) {
     assert.ok(html.includes('./' + asset));
     assert.ok(fs.existsSync(asset));
   }
   assert.equal(manifest.start_url, './');
-  for (const asset of ['documents.js', 'dither.js', 'documents.css', 'muma.css', 'diagnostic.html', 'print.html']) {
+  for (const asset of ['documents.js', 'dither.js', 'type.js', 'fonts/AtkinsonHyperlegibleNext.ttf', 'documents.css', 'muma.css', 'diagnostic.html', 'print.html']) {
     assert.ok(sw.includes('./' + asset));
   }
 });
@@ -149,6 +150,39 @@ check('FF03 monitoring remains read-only with proven steady printing', () => {
   assert.match(js,/notificationStats\.completed\+\+/);
   assert.match(js,/await sleep\(35\)/);
   assert.ok(!js.includes('writeValue(new Uint8Array([0x1f,0x11,'),'no unknown status query');
+});
+
+
+check('Font lab is connected to print source, specimen and editable text controls', () => {
+  for(const id of ['type-tools','type-lab','type-note','text-font','text-size','text-weight','text-leading','editable-text','paste-content','write-content','font-chart','font-back']) {
+    assert.ok(html.includes('id="'+id+'"'),id);
+  }
+  for(const name of ['atkinson','verdana','arial','menlo','georgia']){
+    assert.ok(html.includes('id="type-'+name+'"'),name);
+    assert.ok(html.includes('data-typeface="'+name+'"'),name);
+  }
+  assert.ok(html.indexOf('./type.js')<html.indexOf('./documents.js'));
+  assert.match(js,/MumaType\.textCanvas\(text,settings\)/);
+  assert.match(js,/MumaType\.calibrationSheet\(settings\)/);
+  assert.match(js,/if\(source\.kind==='font-test'\)/);
+  assert.match(js,/kind:'text',pages:1,text:pasted/);
+  assert.match(js,/kind:'text',pages:1,text:''/);
+  assert.ok(file('documents.css').includes('./fonts/AtkinsonHyperlegibleNext.ttf'));
+  assert.ok(fs.existsSync('fonts/AtkinsonHyperlegibleNext.ttf'));
+  assert.ok(fs.existsSync('fonts/OFL.txt'));
+});
+check('Font layout mathematical invariants and sample size selection', () => {
+  const obj={};
+  const make = new Function('window',file('type.js')+'\nreturn window.MumaType');
+  const type = make(obj);
+  assert.deepEqual(type.sizes,[12,14,16,18,20]);
+  assert.equal(type.families.length,5);
+  assert.equal(type.font({font:'atkinson',fontPx:18,weight:'700'}).size,18);
+  assert.ok(Math.abs(type.physicalMm(384)-48.05)<.2);
+  const mock={measureText:(s)=>({width:s.length*6})};
+  const lines=type.wrap(mock,'First second third longerword',55);
+  assert.equal(lines.join(' '),'First second third longerword');
+  assert.ok(lines.every(s=>s.length*6<=55));
 });
 
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
