@@ -43,6 +43,14 @@ For a webpage, first create a PDF using the iOS share/print/export facilities an
 
 See [Prior art and technical findings](docs/PRIOR_ART.md) for related projects, original-M02 caveats, and a prioritized plan to replace slow fixed-delay transmission with verified Bluetooth flow control without jeopardizing the existing working path.
 
+## Automatic PDF layout
+
+PDFs now open in **Automatic (recommended)** mode. The app estimates whether selectable text will become too small for the 384-dot paper width, and checks for illustrations and major vector artwork before choosing to reflow text. If it cannot establish that layout-changing reflow is safe, it trims blank margins while retaining the original page geometry. You can override the selection on any page. See [PDF layout decisions](docs/LAYOUT.md).
+
+The main intake screen now prioritizes **Choose a PDF/image/text file**, **Paste**, **Write text**, and **Choose photo**. Sample PDFs and font calibration are under *Test and calibration tools*. Supported devices can also drop files directly onto the interface. PDF.js is loaded only when needed; the non-PDF interface does not depend on its network availability.
+
+This is still a Bluefy webpage. Ordinary iOS Print-dialog and Share Sheet registration are not provided by a webpage.
+
 ## Small readable text and cross-app import
 
 - **Type laboratory:** compare five outline fonts at 12–20 actual printer dots alongside the native unantialiased **Spleen 6×12** pixel font. Tap **Small-font test** for an on-screen comparison or prepare a compact physical calibration sheet. The default for editable text and PDF reflow is **18-dot bold Atkinson Hyperlegible Next**, pending physical testing.
