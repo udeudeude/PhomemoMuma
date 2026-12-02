@@ -28,3 +28,13 @@
 .comparison-choice[aria-pressed="true"]{background:#e8f2ff;border-color:#1766c7;color:#124990;box-shadow:inset 0 0 0 1px #1766c7}
 .comparison-choice[aria-pressed="true"]::after{content:"Selected for printing";color:#14589f;font-size:.7rem;font-weight:700}
 @media(max-width:370px){.comparison-choice{padding:6px}.comparison-choice strong{font-size:.78rem}.comparison-choice span{font-size:.69rem}}
+
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url("./fonts/AtkinsonHyperlegibleNext.ttf") format("truetype");font-weight:200 800;font-style:normal;font-display:swap}
+.type-grid .comparison-choice canvas{aspect-ratio:384/245;max-height:245px}
+.type-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.type-grid .comparison-choice[aria-pressed="true"]{border-color:#1766c7;background:#e8f2ff}
+#type-tools .three-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#type-tools .three-fields label:first-child{grid-column:span 2}
+#editable-text{margin-top:9px;min-height:115px}
+#text-leading{width:55%}
+#type-lab .button-row{margin-top:14px}
