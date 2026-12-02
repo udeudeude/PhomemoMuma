@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const dither=require('../dither.js');
+const layout=require('../layout.js');
 
 const file = (path) => fs.readFileSync(path, 'utf8');
 const html = file('index.html');
@@ -23,6 +24,7 @@ check('JavaScript parses', () => {
   new Function(file('muma.js'));
   new Function(file('dither.js'));
   new Function(file('type.js'));
+  new Function(file('layout.js'));
 });
 
 check('All DOM identifiers referenced by the document printer exist', () => {
@@ -76,12 +78,12 @@ check('In-browser PDF fixture is structurally valid', () => {
 });
 
 check('Entry point and offline asset links are internally consistent', () => {
-  for (const asset of ['documents.js','dither.js','type.js','documents.css','muma.css','manifest.webmanifest']) {
+  for (const asset of ['documents.js','dither.js','type.js','layout.js','documents.css','muma.css','manifest.webmanifest']) {
     assert.ok(html.includes('./' + asset));
     assert.ok(fs.existsSync(asset));
   }
   assert.equal(manifest.start_url, './');
-  for (const asset of ['documents.js', 'dither.js', 'type.js', 'fonts/AtkinsonHyperlegibleNext.ttf', 'documents.css', 'muma.css', 'diagnostic.html', 'print.html']) {
+  for (const asset of ['documents.js', 'dither.js', 'type.js', 'layout.js', 'fonts/AtkinsonHyperlegibleNext.ttf', 'documents.css', 'muma.css', 'diagnostic.html', 'print.html']) {
     assert.ok(sw.includes('./' + asset));
   }
 });
@@ -140,6 +142,7 @@ check('Dither comparison is selectable and print uses selected raster', () => {
   assert.match(js,/\$\('method'\)\.value=button\.dataset\.method/);
   assert.match(js,/rawPreview=raw/);
   assert.ok(html.indexOf('./dither.js') < html.indexOf('./documents.js'));
+  assert.ok(html.indexOf('./layout.js') < html.indexOf('./documents.js'));
 });
 
 check('FF03 monitoring remains read-only with proven steady printing', () => {
@@ -242,6 +245,37 @@ check('Two-times zoom preserves original raster data', () => {
   assert.ok(file('documents.css').includes('image-rendering:pixelated'));
   assert.ok(file('documents.css').includes('.paper-frame.zoomed #preview'));
   assert.ok(js.includes("lastPreview=result"));
+});
+
+
+check('Automatic layout handles prose, diagrams, and two-column layouts conservatively', () => {
+  const item=(str,x,y,width=320,height=11)=>({str,transform:[height,0,0,height,x,y],height,width});
+  const prose={items:Array.from({length:12},(_,i)=>item('The quick brown fox jumped over the lazy dog repeatedly.',48,700-i*17))};
+  const drawing={items:[item('Circuit A',60,680,55,15)]};
+  const columns={items:Array.from({length:10},(_,i)=>[
+    item('Left column has actual prose.',20,700-i*17,180),
+    item('Right column has distinct prose.',335,700-i*17,180)
+  ]).flat()};
+  const one=layout.analyze(prose,612,360);
+  const two=layout.analyze(drawing,612,360);
+  const three=layout.analyze(columns,612,360);
+  assert.equal(one.mode,'reflow');
+  assert.equal(two.mode,'crop');
+  assert.equal(three.mode,'crop');
+  assert.equal(three.possibleColumns,true);
+  assert.ok(one.estimatedDotHeight<12);
+  assert.match(layout.extract(prose),/quick brown fox/);
+  assert.ok(layout.extract(prose).length>300);
+});
+
+check('Automatic PDF layout is on by default and manual choices remain available', () => {
+  assert.ok(html.includes('id="auto-choice"'));
+  assert.ok(html.includes('id="layout-advice"'));
+  assert.ok(html.includes('name="layout" value="auto"'));
+  assert.match(js,/pageAnalysis\(pdfPage,n,settings\)/);
+  assert.match(js,/MumaLayout\.analyze/);
+  assert.match(js,/settings\.layout==='auto'/);
+  assert.ok(!js.includes("'Loaded ' + file.name"));
 });
 
 check('Printer has known density controls and no untested calibration required to load PDFs', () => {
