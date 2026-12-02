@@ -44,3 +44,7 @@
 #preview-zoom{min-height:34px;padding:6px 10px;font-size:.79rem;white-space:nowrap}
 .paper-frame.zoomed{justify-content:flex-start;overflow:auto}
 .paper-frame.zoomed #preview{width:768px!important;max-width:none!important;flex:0 0 768px}
+
+/* Show automatic layout advice without blocking document controls. */
+.layout-advice{background:#f5f8fd;border-left:3px solid #7f9dbd;border-radius:4px;padding:10px 12px;margin-top:11px;line-height:1.5}
+#auto-choice input{accent-color:#1766c7}
