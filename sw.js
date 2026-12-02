@@ -1,5 +1,5 @@
-const CACHE='phomemomuma-documents-v6';
-const ASSETS=['./','./index.html','./documents.html','./documents.js','./dither.js','./type.js','./fonts/AtkinsonHyperlegibleNext.ttf','./fonts/OFL.txt','./documents.css','./muma.css','./manifest.webmanifest','./diagnostic.html','./print.html','./app.html','./muma.js'];
+const CACHE='phomemomuma-documents-v7';
+const ASSETS=['./','./index.html','./documents.html','./documents.js','./dither.js','./type.js','./fonts/AtkinsonHyperlegibleNext.ttf','./fonts/OFL.txt','./fonts/spleen-6x12.bdf','./fonts/Spleen-LICENSE.txt','./documents.css','./muma.css','./manifest.webmanifest','./diagnostic.html','./print.html','./app.html','./muma.js'];
 const PDF_SCRIPTS=[
 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
